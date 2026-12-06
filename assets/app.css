@@ -1,0 +1,75 @@
+/* Relatórios Ads — estilos do painel */
+.dmads-root .wrap {max-width:1180px;margin:0 auto;padding:0 24px 64px}
+.dmads-root .topbar {background:var(--brand-navy);color:var(--on-navy)}
+.dmads-root .topbar-in {max-width:1180px;margin:0 auto;padding:18px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.dmads-root .wordmark {display:flex;align-items:center;gap:12px}
+.dmads-root .wordmark .plate {background:var(--logo-plate);border-radius:var(--radius-md);padding:6px 12px;font-family:var(--font-heading);font-weight:700;color:var(--brand-navy);letter-spacing:-.02em;font-size:18px}
+.dmads-root .wordmark .plate b {color:var(--brand-yellow);-webkit-text-stroke:.4px var(--brand-navy)}
+.dmads-root .topbar .meta {font-size:13.125px;opacity:.85;text-align:right}
+.dmads-root .theme-btn {background:transparent;border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:var(--radius-md);padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+.dmads-root .hero {padding:40px 0 24px}
+.dmads-root .hero .eyebrow {display:inline-block;background:var(--primary);color:var(--on-primary);font-weight:600;font-size:12px;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:var(--radius-pill);margin-bottom:14px}
+.dmads-root .hero h1 {font-size:34px;margin-bottom:8px}
+.dmads-root .hero p {color:var(--ink-soft);max-width:760px;margin:0}
+.dmads-root .stats {margin:20px 0}
+.dmads-root .alerts {display:grid;gap:10px;margin:8px 0 28px}
+.dmads-root .alerts .dm-alert {align-items:center}
+.dmads-root .alerts .dm-i {width:20px;height:20px}
+.dmads-root .section-title {display:flex;align-items:baseline;justify-content:space-between;margin:36px 0 14px}
+.dmads-root .section-title h5 {margin:0}
+.dmads-root .client {margin-top:48px;scroll-margin-top:16px}
+.dmads-root .client-head {display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-top:3px solid var(--primary);padding-top:20px}
+.dmads-root .client-head h4 {margin:0 0 2px}
+.dmads-root .client-head p {margin:0}
+.dmads-root .dm-badge.big {font-size:13px;padding:6px 12px}
+.dmads-root .lead {font-size:16px;color:var(--ink-soft);max-width:860px;margin:12px 0 0}
+.dmads-root .two {display:grid;grid-template-columns:1.1fr 1fr;gap:20px;margin-bottom:20px}
+@media(max-width:900px){.dmads-root .two {grid-template-columns:1fr}}
+.dmads-root .muted {color:var(--ink-muted)}
+.dmads-root .small {font-size:12.5px}
+.dmads-root .num {text-align:right;white-space:nowrap}
+.dmads-root .table-wrap {overflow-x:auto}
+.dmads-root .dm-card-body.tight {padding:8px 12px 12px}
+.dmads-root .pos {color:var(--success-text);font-weight:500}
+.dmads-root .neg {color:var(--danger-text);font-weight:500}
+.dmads-root .neu {color:var(--ink-muted)}
+.dmads-root .chart {margin:0 0 18px}
+.dmads-root .chart:last-child {margin-bottom:0}
+.dmads-root .chart figcaption {display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:13px;color:var(--ink-soft);margin-bottom:6px}
+.dmads-root .chart svg {width:100%;height:auto;display:block}
+.dmads-root .legend {display:flex;align-items:center;gap:6px;color:var(--ink-muted);font-size:12px}
+.dmads-root .sw {display:inline-block;width:10px;height:10px;border-radius:3px;margin-left:8px}
+.dmads-root .sw-prev {background:var(--line)}
+.dmads-root .sw-now {background:var(--brand-navy)}
+.dmads-root[data-theme=dark] .sw-now {background:var(--brand-yellow)}
+.dmads-root .cv-key {display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:var(--primary);color:var(--on-primary);font-size:10px;margin-left:8px}
+.dmads-root .bar-prev {fill:var(--line)}
+.dmads-root .bar-now {fill:var(--brand-navy)}
+.dmads-root[data-theme=dark] .bar-now {fill:var(--brand-yellow)}
+.dmads-root[data-theme=dark] .bar-prev {fill:#3a3a3a}
+.dmads-root .bar-conv {fill:var(--primary)}
+.dmads-root .cv-lbl {font-size:11px;font-weight:600;fill:var(--ink-heading);font-family:var(--font-sans)}
+.dmads-root .ax-lbl {font-size:10.5px;fill:var(--ink-muted);font-family:var(--font-sans)}
+.dmads-root .ax {stroke:var(--line)}
+.dmads-root .sugg {list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.dmads-root .sugg li {display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;padding-bottom:14px;border-bottom:1px dashed var(--line)}
+.dmads-root .sugg li:last-child {border-bottom:0;padding-bottom:0}
+.dmads-root .prio {white-space:nowrap;margin-top:2px}
+.dmads-root .s-title {margin:0 0 2px;font-weight:600;color:var(--ink-heading)}
+.dmads-root .s-body {margin:0;font-size:14px;color:var(--ink-soft)}
+.dmads-root .priorities {counter-reset:p;list-style:none;padding:0;margin:0;display:grid;gap:12px}
+.dmads-root .priorities li {counter-increment:p;display:grid;grid-template-columns:36px 1fr;gap:12px;align-items:start}
+.dmads-root .priorities li::before {content:counter(p);width:36px;height:36px;border-radius:50%;background:var(--primary);color:var(--on-primary);display:grid;place-items:center;font-family:var(--font-heading);font-weight:700}
+.dmads-root .priorities b {color:var(--ink-heading)}
+.dmads-root footer {margin-top:56px;padding-top:20px;border-top:1px solid var(--line);font-size:13px;color:var(--ink-muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+@media print{.dmads-root .theme-btn {display:none}
+.dmads-root .client {break-before:page}
+.dmads-root .topbar {-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+.dmads-root.dmads-wrap-outer {margin:-10px -20px 0 -22px;min-height:calc(100vh - 32px);background:var(--surface)}
+.dmads-root .toolbar {display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.dmads-root .toolbar select {height:36px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;border-radius:var(--radius-md);padding:0 10px;font:inherit;font-size:13px}
+.dmads-root .toolbar select option {color:#000}
+.dmads-root .empty {padding:80px 0;text-align:center;color:var(--ink-soft)}
+.dmads-root .import-box textarea {width:100%;min-height:160px;font-family:monospace;font-size:12px;border:1px solid var(--line);border-radius:var(--radius-md);padding:10px;background:var(--surface-raised);color:var(--ink)}
+.dmads-root .import-box details summary {cursor:pointer;color:var(--ink-soft);font-size:13px}
+.dmads-root .notice-ok {margin:16px 0}.dmads-root .dm-table th.num, .dmads-root .dm-table td.num {text-align:right}

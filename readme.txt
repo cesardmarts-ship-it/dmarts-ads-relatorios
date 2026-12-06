@@ -1,0 +1,57 @@
+=== DM Arts — Relatórios Google Ads ===
+Requires at least: 6.5
+Tested up to: 7.3
+Requires PHP: 7.4
+Stable tag: 1.1.0
+License: GPLv2 or later
+
+Painel de relatórios diários de Google Ads, com o tema DM Arts.
+
+== Como os relatórios chegam ==
+
+1. MCP (Abilities API, WordPress 6.9+): abilities "dmarts-ads/save-report", "dmarts-ads/list-reports" e "dmarts-ads/get-report".
+2. API REST (senha de aplicativo de um administrador):
+   POST /wp-json/dmarts-ads/v1/reports            corpo: o JSON do relatório
+   GET  /wp-json/dmarts-ads/v1/reports            lista as datas
+   GET  /wp-json/dmarts-ads/v1/reports/AAAA-MM-DD relatório de uma data
+3. Manual: Relatórios Ads > Importar relatório (JSON).
+
+Um relatório por data: enviar de novo a mesma data substitui o anterior.
+Só administradores (manage_options) veem o painel e usam a API.
+
+== Formato (schema 1) ==
+
+{
+  "schema": 1,
+  "date": "AAAA-MM-DD",
+  "period": {"current": "29/11 a 05/12/2026", "previous": "22/11 a 28/11/2026"},
+  "summary": "texto",
+  "alerts": [{"level": "danger|warning|info", "title": "", "body": ""}],
+  "priorities": [{"title": "", "body": ""}],
+  "clients": [{
+    "name": "", "account": "000-000-0000",
+    "status": {"label": "Estável", "level": "success|warning|danger"},
+    "lead": "texto",
+    "totals": {"current": {"impressions":0,"clicks":0,"cost":0,"conversions":0}, "previous": {...}},
+    "daily": [{"date": "AAAA-MM-DD", "cost": 0, "conversions": 0}],
+    "extra_chart": {"title": "", "points": [{"label": "", "value": 0}]},   (opcional)
+    "campaigns": [{"name": "", "current": {...}, "previous": {...}}],
+    "suggestions": [{"priority": "alta|média|baixa", "title": "", "body": ""}]
+  }],
+  "source": "texto do rodapé"
+}
+
+== Atualizações ==
+
+O plugin se atualiza pelo GitHub (cesardmarts-ship-it/dmarts-ads-relatorios, branch main).
+Ative "Ativar atualizações automáticas" em Plugins para instalar sozinho, ou use a ability
+"dmarts-ads/update-plugin" para instalar na hora. A origem é fixa no código.
+
+== Changelog ==
+= 1.1.0 =
+* Atualizações pelo GitHub (plugin-update-checker).
+* Novas abilities: dmarts-ads/plugin-version e dmarts-ads/update-plugin.
+* Versão exibida no topo do painel.
+
+= 1.0.0 =
+* Primeira versão: painel, histórico por data, tema claro/escuro, importação, REST e abilities.
