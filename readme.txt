@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.3
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 License: GPLv2 or later
 
 Painel de relatórios diários de Google Ads, com o tema DM Arts.
@@ -48,6 +48,9 @@ Ative "Ativar atualizações automáticas" em Plugins para instalar sozinho, ou 
 "dmarts-ads/update-plugin" para instalar na hora. A origem é fixa no código.
 
 == Changelog ==
+= 1.1.1 =
+* As abilities de versão e de atualização passam a declarar parâmetros de entrada, para aparecerem em servidores MCP que exigem schema.
+
 = 1.1.0 =
 * Atualizações pelo GitHub (plugin-update-checker).
 * Novas abilities: dmarts-ads/plugin-version e dmarts-ads/update-plugin.

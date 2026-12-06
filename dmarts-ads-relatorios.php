@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       DM Arts — Relatórios Google Ads
  * Description:       Painel de relatórios diários de Google Ads dos clientes, com o tema DM Arts. Recebe os relatórios do agente do Claude pela API REST ou pelo MCP (Abilities API).
- * Version:           1.1.0
+ * Version:           1.1.1
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            DM Arts
@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'DMADS_VERSION', '1.1.0' );
+define( 'DMADS_VERSION', '1.1.1' );
 define( 'DMADS_FILE', __FILE__ );
 define( 'DMADS_URL', plugin_dir_url( __FILE__ ) );
 define( 'DMADS_CAP', 'manage_options' );
@@ -372,6 +372,17 @@ add_action( 'wp_abilities_api_init', function () {
 			'label'               => 'Versão do plugin de relatórios',
 			'description'         => 'Mostra a versão instalada do plugin DM Arts — Relatórios Google Ads e se há versão nova no GitHub.',
 			'category'            => 'dmarts-ads',
+			'input_schema'        => array(
+				'type'                 => 'object',
+				'properties'           => array(
+					'confirm' => array(
+						'type'        => 'boolean',
+						'description' => 'Opcional. Pode ficar vazio.',
+					),
+				),
+				'additionalProperties' => false,
+				'default'              => array(),
+			),
 			'execute_callback'    => function () {
 				$puc    = dmads_update_checker();
 				$latest = null;
@@ -397,6 +408,17 @@ add_action( 'wp_abilities_api_init', function () {
 			'label'               => 'Atualizar o plugin de relatórios',
 			'description'         => 'Baixa e instala a versão mais recente do plugin DM Arts — Relatórios Google Ads a partir do repositório oficial no GitHub (origem fixa no código). Não aceita arquivos nem URLs.',
 			'category'            => 'dmarts-ads',
+			'input_schema'        => array(
+				'type'                 => 'object',
+				'properties'           => array(
+					'confirm' => array(
+						'type'        => 'boolean',
+						'description' => 'Opcional. Pode ficar vazio.',
+					),
+				),
+				'additionalProperties' => false,
+				'default'              => array(),
+			),
 			'execute_callback'    => function () {
 				return dmads_self_update();
 			},
