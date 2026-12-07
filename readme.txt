@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.3
 Requires PHP: 7.4
-Stable tag: 1.6.0
+Stable tag: 1.6.1
 License: GPLv2 or later
 
 Painel de relatórios diários de Google Ads, com o tema DM Arts.
@@ -48,6 +48,9 @@ Ative "Ativar atualizações automáticas" em Plugins para instalar sozinho, ou 
 "dmarts-ads/update-plugin" para instalar na hora. A origem é fixa no código.
 
 == Changelog ==
+
+= 1.6.1 =
+* Sugestões podem trazer uma alteração pronta para aplicar (contas conectadas à GIO), com código para pedir a aplicação no chat do Claude.
 
 = 1.6.0 =
 * Ficha da conta: seção "Campanhas: configuração e intenção". Cada campanha mostra a programação e os locais detectados e recebe a intenção (papel, CPA aceitável da campanha, motivo da programação e dos locais, travas, observações).

@@ -163,7 +163,10 @@
           ? '<span class="kb-added">✓ No Kanban</span>'
           : '<button type="button" class="kb-add" data-client="' + esc(client) + '" data-title="' + esc(s.title) + '" data-body="' + esc(s.body) + '" data-priority="' + esc(s.priority) + '">+ Kanban</button>';
       }
-      return '<li><span class="dm-badge ' + (PRIO_BADGE[key] || 'dm-badge-light') + ' prio">Prioridade ' + esc(s.priority) + '</span><div><p class="s-title">' + esc(s.title) + '</p><p class="s-body">' + esc(s.body) + '</p>' + btn + '</div></li>';
+      var ap = s.apply && s.apply.code ? '<div class="ap-box"><span class="ap-tag">⚡ Pronta para aplicar</span> <code class="ap-code">' + esc(s.apply.code) + '</code>' +
+        (s.apply.summary ? '<p class="ap-sum">' + esc(s.apply.summary) + '</p>' : '') +
+        '<p class="ap-how">Para aplicar, diga no chat do Claude: <b>"aplica a ' + esc(s.apply.code) + '"</b></p></div>' : '';
+      return '<li><span class="dm-badge ' + (PRIO_BADGE[key] || 'dm-badge-light') + ' prio">Prioridade ' + esc(s.priority) + '</span><div><p class="s-title">' + esc(s.title) + '</p><p class="s-body">' + esc(s.body) + '</p>' + ap + btn + '</div></li>';
     }).join('') + '</ol>';
   }
   function splitDateOf(daily) { // início dos últimos 7 dias

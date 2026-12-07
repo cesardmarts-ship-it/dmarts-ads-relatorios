@@ -325,3 +325,10 @@ body.dmads-app-body {margin:0;background:#fffdfd}
 .dmads-root .pf-actions {gap:12px;align-items:center}
 .dmads-root .cp-clear.confirm {color:var(--danger-text);font-weight:600}
 .dmads-root .cp-form .pf-wide {grid-column:1/-1}
+
+/* ---------- 1.6.1: alterações prontas (GIO) ---------- */
+.dmads-root .ap-box {margin:6px 0 8px;padding:8px 12px;border:1px dashed var(--primary);border-radius:var(--radius-sm);background:var(--primary-subtle)}
+.dmads-root .ap-tag {font-size:12px;font-weight:600;color:var(--primary-text)}
+.dmads-root .ap-code {font-size:12px;background:var(--surface-raised);padding:1px 6px;border-radius:4px}
+.dmads-root .ap-sum {margin:4px 0 2px;font-size:13px;color:var(--ink-heading)}
+.dmads-root .ap-how {margin:0;font-size:12px;color:var(--ink-muted)}
