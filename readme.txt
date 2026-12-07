@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.3
 Requires PHP: 7.4
-Stable tag: 1.4.0
+Stable tag: 1.5.0
 License: GPLv2 or later
 
 Painel de relatórios diários de Google Ads, com o tema DM Arts.
@@ -48,6 +48,13 @@ Ative "Ativar atualizações automáticas" em Plugins para instalar sozinho, ou 
 "dmarts-ads/update-plugin" para instalar na hora. A origem é fixa no código.
 
 == Changelog ==
+
+= 1.5.0 =
+* Nova tela Contas: resumo de cada cliente (situação, custo, conversões, CPA, saldo, tarefas abertas, última intervenção).
+* Ficha da conta: contexto fixo (ramo, área atendida, horário, objetivo, CPA aceitável, ticket, verba, sazonalidade, restrições...) e notas fixas, com tendência, intervenções e configuração da conta na mesma página.
+* Link "Ficha da conta" em cada cliente do relatório.
+* Pelo chat do Claude: registrar intervenções (register-intervention) e atualizar a ficha (update-profile); o nome do cliente pode ser abreviado.
+* O agente lê as fichas (get-profiles) antes de analisar.
 
 = 1.4.0 =
 * Alertas com ✓ Resolvido / Ciente e observação; lista "Alertas tratados" no relatório.

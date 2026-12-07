@@ -120,7 +120,7 @@
   }
   var KEYS = {};
   (CFG.taskKeys || []).forEach(function (k) { KEYS[k] = true; });
-  var REPORT_DATE = (CFG.report && CFG.report.date) || '';
+  var REPORT_DATE = (CFG.report && CFG.report.date) || CFG.reportDate || '';
 
   // ---------- saldos (dados ao vivo da tela Saldos) ----------
   var BAL = {};
@@ -319,12 +319,13 @@
     };
   });
 
+  function fichaUrl(name) { var u = CFG.contasUrl || '#'; return u + (u.indexOf('?') >= 0 ? '&' : '?') + 'cliente=' + encodeURIComponent(name); }
   function clientSection(c) {
     var a = (c.totals || {}).current || {}, b = (c.totals || {}).previous || {};
     var ca = cpa(a), cb = cpa(b), st = c.status || {};
     var id = 'c' + String(c.account || c.name).replace(/[^a-zA-Z0-9-]/g, '');
     return '<section class="client" id="' + esc(id) + '">' +
-      '<div class="client-head"><div><h4>' + esc(c.name) + '</h4><p class="muted">Conta ' + esc(c.account) + '</p></div><span class="dm-badge ' + (LEVEL_BADGE[st.level] || 'dm-badge-light') + ' big">' + esc(st.label) + '</span></div>' +
+      '<div class="client-head"><div><h4>' + esc(c.name) + '</h4><p class="muted">Conta ' + esc(c.account) + (CFG.contasUrl ? ' · <a href="' + esc(fichaUrl(c.name)) + '">Ficha da conta →</a>' : '') + '</p></div><span class="dm-badge ' + (LEVEL_BADGE[st.level] || 'dm-badge-light') + ' big">' + esc(st.label) + '</span></div>' +
       '<p class="lead">' + esc(c.lead) + '</p>' +
       '<div class="dm-grid stats">' +
       stat('Custo (7 dias)', brl(a.cost, 0), 'money', S_YEL, delta(a.cost, b.cost, null)) +
@@ -417,6 +418,12 @@
     });
   }
   window.DMADS_UTIL = { esc: esc, api: api, taskKey: taskKey, fmt: fmt, ddmm: ddmm };
+  window.DMADS_UI = {
+    stat: stat, delta: delta, costChart: costChart, splitDateOf: splitDateOf, marksFor: marksFor, campTable: campTable,
+    configCard: configCard, interventionsCard: interventionsCard, balanceStat: balanceStat, suggestions: suggestions,
+    brl: brl, short: short, cpa: cpa, icon: icon, fichaUrl: fichaUrl, LEVEL_BADGE: LEVEL_BADGE,
+    S: { yel: S_YEL, nav: S_NAV, inf: S_INF, dan: S_DAN }
+  };
 
   // Botão "+ Kanban" nas sugestões
   document.addEventListener('click', function (ev) {

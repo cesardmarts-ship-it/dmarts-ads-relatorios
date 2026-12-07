@@ -38,6 +38,7 @@ function dmads_event_sources() {
 		'google_ads' => 'Alteração no Google Ads',
 		'retrato'    => 'Mudança detectada',
 		'agente'     => 'Agente',
+		'chat'       => 'Registrado pelo chat',
 	);
 }
 
