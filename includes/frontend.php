@@ -35,7 +35,7 @@ function dmads_app_url( $args = array() ) {
 function dmads_current_view() {
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- só navegação.
 	$v = isset( $_GET['tela'] ) ? sanitize_key( wp_unslash( $_GET['tela'] ) ) : 'relatorios';
-	return in_array( $v, array( 'relatorios', 'kanban' ), true ) ? $v : 'relatorios';
+	return in_array( $v, array( 'relatorios', 'kanban', 'saldos' ), true ) ? $v : 'relatorios';
 }
 
 /** Nomes de clientes conhecidos: do relatório mais recente e dos cartões existentes. */
@@ -62,7 +62,18 @@ function dmads_known_clients() {
 /** Dados que os scripts recebem (relatório, cartões, endereço da API e nonce). */
 function dmads_script_config( $view, $report ) {
 	$tasks = dmads_list_tasks();
-	return array(
+	$extra = array();
+	if ( 'saldos' === $view ) {
+		$bs    = dmads_balance_settings();
+		$extra = array(
+			'balances'     => dmads_balances_view_all(),
+			'alertEmail'   => $bs['email'],
+			'scriptCode'   => dmads_balance_script_code(),
+			'whatsapp'     => dmads_whatsapp_public(),
+			'now'          => wp_date( 'Y-m-d\TH:i' ),
+		);
+	}
+	return $extra + array(
 		'view'     => $view,
 		'report'   => $report,
 		'restUrl'  => esc_url_raw( rest_url( 'dmarts-ads/v1/' ) ),
@@ -107,6 +118,7 @@ function dmads_render_app() {
 	$titles   = array(
 		'relatorios' => 'Relatórios',
 		'kanban'     => 'Kanban de otimizações',
+		'saldos'     => 'Saldos',
 	);
 	?><!doctype html>
 <html lang="pt-BR">
@@ -135,6 +147,18 @@ function dmads_render_app() {
 					<svg class="dm-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg> Relatórios</a>
 				<a class="navlink<?php echo 'kanban' === $view ? ' active' : ''; ?>" href="<?php echo esc_url( dmads_app_url( array( 'tela' => 'kanban' ) ) ); ?>"<?php echo 'kanban' === $view ? ' aria-current="page"' : ''; ?>>
 					<svg class="dm-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="10" rx="1.5"/><rect x="17" y="4" width="4" height="13" rx="1.5"/></svg> Kanban</a>
+				<a class="navlink<?php echo 'saldos' === $view ? ' active' : ''; ?>" href="<?php echo esc_url( dmads_app_url( array( 'tela' => 'saldos' ) ) ); ?>"<?php echo 'saldos' === $view ? ' aria-current="page"' : ''; ?>>
+					<svg class="dm-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M7 15h3"/></svg> Saldos<?php
+					$low = 0;
+					foreach ( dmads_balances_view_all() as $b ) {
+						if ( in_array( $b['status']['level'], array( 'warning', 'danger' ), true ) ) {
+							++$low;
+						}
+					}
+					if ( $low ) {
+						echo ' <span class="nav-count">' . (int) $low . '</span>';
+					}
+					?></a>
 				<span class="nav-spacer"></span>
 				<?php if ( 'relatorios' === $view && $list ) : ?>
 					<form method="get" action="<?php echo esc_url( dmads_app_url() ); ?>" class="nav-form">
@@ -158,6 +182,8 @@ function dmads_render_app() {
 	<main class="wrap app-main">
 		<?php if ( 'kanban' === $view ) : ?>
 			<div id="dmads-kanban"></div>
+		<?php elseif ( 'saldos' === $view ) : ?>
+			<div id="dmads-saldos"></div>
 		<?php elseif ( $report ) : ?>
 			<?php if ( ! empty( $report['period']['current'] ) ) : ?>
 				<p class="period muted small">Período: <?php echo esc_html( $report['period']['current'] ); ?> · comparado com <?php echo esc_html( isset( $report['period']['previous'] ) ? $report['period']['previous'] : '' ); ?></p>
@@ -173,6 +199,8 @@ function dmads_render_app() {
 <script src="<?php echo esc_url( DMADS_URL . 'assets/app.js?ver=' . $ver ); ?>"></script>
 <?php if ( 'kanban' === $view ) : ?>
 <script src="<?php echo esc_url( DMADS_URL . 'assets/kanban.js?ver=' . $ver ); ?>"></script>
+<?php elseif ( 'saldos' === $view ) : ?>
+<script src="<?php echo esc_url( DMADS_URL . 'assets/saldos.js?ver=' . $ver ); ?>"></script>
 <?php endif; ?>
 </body>
 </html>

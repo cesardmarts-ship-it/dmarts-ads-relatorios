@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.3
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPLv2 or later
 
 Painel de relatórios diários de Google Ads, com o tema DM Arts.
@@ -48,6 +48,12 @@ Ative "Ativar atualizações automáticas" em Plugins para instalar sozinho, ou 
 "dmarts-ads/update-plugin" para instalar na hora. A origem é fixa no código.
 
 == Changelog ==
+= 1.3.0 =
+* Nova tela Saldos: saldo estimado por conta (saldo informado + recargas − custo), mínimo de operação por cliente, alerta por dias restantes, registro de recargas.
+* Script único "Alerta de saldo" para todas as contas (de hora em hora), gerado na própria tela com o token.
+* Alertas por e-mail e WhatsApp (Evolution API ou webhook), no máximo 1 por dia por conta e imediato quando zera.
+* Ability dmarts-ads/list-balances para o relatório diário.
+
 = 1.2.0 =
 * Painel em tela cheia em /dmarts, só para administradores (quem não estiver logado vai para o login).
 * Menu fixo no topo com o logo da DM Arts, Relatórios, Kanban, data, tema e Sair; menu recolhível no celular.
