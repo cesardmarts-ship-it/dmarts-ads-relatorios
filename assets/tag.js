@@ -67,7 +67,8 @@
     if (!ok) {
       try { fetch(C.endpoint, { method: 'POST', body: body, mode: 'cors', keepalive: true, headers: { 'Content-Type': 'text/plain' } }); } catch (e2) { /* sem rede */ }
     }
-    // Para o GTM: um evento que pode disparar a conversão do Google Ads.
+    // Para o GTM: um evento que pode disparar a conversão do Google Ads (nunca nos testes do número falso).
+    if (target === '5511000000000') { return; }
     try {
       w.dataLayer = w.dataLayer || [];
       w.dataLayer.push({ event: 'dmads_contact', dmads_type: type, dmads_target: target });
