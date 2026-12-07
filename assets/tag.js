@@ -159,8 +159,11 @@
         a.href = wa ? 'https://wa.me/' + full : 'tel:+' + full;
         if (wa) { a.target = '_blank'; a.rel = 'noopener'; }
         a.className = 'dmads-link';
-        a.style.color = 'inherit';
-        a.style.textDecoration = 'inherit';
+        // !important: alguns temas forçam "#caixa > a {display:block; width:16px}" e espremem o texto
+        a.style.cssText = 'color:inherit!important;text-decoration:inherit!important;display:inline!important;' +
+          'width:auto!important;height:auto!important;float:none!important;position:static!important;' +
+          'margin:0!important;padding:0!important;font:inherit!important;line-height:inherit!important;' +
+          'background:none!important;border:0!important;';
         a.textContent = m[0];
         frag.appendChild(a);
         pos = m.index + m[0].length;

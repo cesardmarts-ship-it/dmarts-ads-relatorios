@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       DM Arts — Relatórios Google Ads
  * Description:       Painel de relatórios diários de Google Ads dos clientes, com o tema DM Arts. Recebe os relatórios do agente do Claude pela API REST ou pelo MCP (Abilities API).
- * Version:           1.7.6
+ * Version:           1.7.7
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            DM Arts
@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'DMADS_VERSION', '1.7.6' );
+define( 'DMADS_VERSION', '1.7.7' );
 define( 'DMADS_FILE', __FILE__ );
 define( 'DMADS_URL', plugin_dir_url( __FILE__ ) );
 define( 'DMADS_CAP', 'manage_options' );
