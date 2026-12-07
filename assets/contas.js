@@ -61,6 +61,105 @@
     }).join('') + '</ul>';
   }
 
+
+  // ---------- campanhas: configuração detectada + intenção ----------
+  var CF = CFG.campaignFields || {};
+  var DOWS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+  var DKEY = { seg: 0, ter: 1, qua: 2, qui: 3, sex: 4, 'sáb': 5, sab: 5, dom: 6, mon: 0, tue: 1, wed: 2, thu: 3, fri: 4, sat: 5, sun: 6 };
+  function slug(t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+  function daysLabel(ds) {
+    ds = ds.slice().sort(); if (ds.length === 7) { return 'Todos os dias'; }
+    var parts = [], i = 0;
+    while (i < ds.length) { var j = i; while (j + 1 < ds.length && ds[j + 1] === ds[j] + 1) { j++; } parts.push(j - i >= 2 ? DOWS[ds[i]] + '–' + DOWS[ds[j]] : (j > i ? DOWS[ds[i]] + ', ' + DOWS[ds[j]] : DOWS[ds[i]])); i = j + 1; }
+    return parts.join(', ');
+  }
+  function schedSummary(list) {
+    if (!list || !list.length) { return 'Dia todo, todos os dias'; }
+    var by = {}, order = [];
+    list.forEach(function (str) {
+      var m = /^\s*([a-zA-ZáÁ]{3})\w*\s+(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})(.*)$/.exec(str);
+      if (!m) { return; }
+      var d = DKEY[m[1].toLowerCase()]; if (d === undefined) { return; }
+      var k = m[2] + '–' + m[3] + (m[4] ? ' ' + m[4].trim() : '');
+      if (!by[k]) { by[k] = []; order.push(k); } if (by[k].indexOf(d) < 0) { by[k].push(d); }
+    });
+    return order.length ? order.map(function (k) { return daysLabel(by[k]) + ' ' + k; }).join(' · ') : list.join(' · ');
+  }
+  function locSummary(list) {
+    if (!list || !list.length) { return 'Não informado'; }
+    var inc = [], exc = [];
+    list.forEach(function (l) { var t = String(l).replace(/\s*\((incluído|excluído)\)\s*$/i, '').replace(/,\s*(State of )?(Sao Paulo|São Paulo|SP)?,?\s*Brazil$/i, ''); (/exclu/i.test(l) ? exc : inc).push(t); });
+    function few(a) { return a.slice(0, 5).join(', ') + (a.length > 5 ? ' +' + (a.length - 5) : ''); }
+    return (inc.length ? 'Inclui: ' + few(inc) : 'Sem inclusões') + (exc.length ? ' · Exclui: ' + few(exc) : '');
+  }
+  function campaignsList(F, cc) {
+    var snap = (CFG.snapshots || {})[String(cc.account || '').replace(/\D/g, '')];
+    var map = {}, order = [];
+    function add(name, det) { var k = slug(name); if (!map[k]) { map[k] = { name: name, det: null, intent: null }; order.push(k); } if (det) { map[k].det = det; } return map[k]; }
+    (snap && snap.campaigns || []).forEach(function (c) { add(c.name, c); });
+    if (!snap) { ((F.report && F.report.campaigns) || []).forEach(function (c) { add(c.name); }); }
+    (F.profile.campaigns || []).forEach(function (c) { add(c.name).intent = c; });
+    return { items: order.map(function (k) { return map[k]; }), snapDate: snap ? snap.date : '' };
+  }
+  function cField(k, def, val) {
+    var label = def[0], type = def[1], help = def[2] || '';
+    if (type === 'bool') { return '<label class="pf-check"><input type="checkbox" name="' + k + '"' + (val ? ' checked' : '') + '> ' + esc(label) + '</label>'; }
+    if (type === 'textarea') { return '<label class="pf-f pf-wide"><span>' + esc(label) + '</span><textarea class="dm-input" rows="2" name="' + k + '" placeholder="' + esc(help) + '">' + esc(val || '') + '</textarea></label>'; }
+    return '<label class="pf-f"><span>' + esc(label) + '</span><input class="dm-input" name="' + k + '" value="' + esc(val === undefined || val === null ? '' : (type === 'number' && val !== '' ? String(val).replace('.', ',') : val)) + '" placeholder="' + esc(help) + '"></label>';
+  }
+  function campaignRow(it) {
+    var d = it.det, i = it.intent || {}, st = d ? String(d.status || '').toUpperCase() : '';
+    var flags = (i.prog_fixa ? '<span class="dm-badge dm-badge-info">horário proposital</span> ' : '') + (i.geo_fixo ? '<span class="dm-badge dm-badge-info">locais propositais</span> ' : '') + (i.travas ? '<span class="dm-badge dm-badge-warning">tem travas</span>' : '');
+    var form = Object.keys(CF).filter(function (k) { return k !== 'prog_fixa' && k !== 'geo_fixo'; }).map(function (k) {
+      var html = cField(k, CF[k], i[k]);
+      if (k === 'programacao') { html += cField('prog_fixa', CF.prog_fixa, i.prog_fixa); }
+      if (k === 'geo') { html += cField('geo_fixo', CF.geo_fixo, i.geo_fixo); }
+      return html;
+    }).join('');
+    return '<details class="cp-item' + (st === 'PAUSED' ? ' cp-paused' : '') + '"' + (!it.intent ? '' : '') + '><summary>' +
+      '<div class="cp-sum"><div class="cp-name"><b>' + esc(it.name) + '</b>' + (d ? ' <span class="dm-badge ' + (st === 'ENABLED' ? 'dm-badge-success' : 'dm-badge-light') + '">' + (st === 'ENABLED' ? 'Ativa' : (st === 'PAUSED' ? 'Pausada' : esc(st || '—'))) + '</span>' : ' <span class="dm-badge dm-badge-light">sem retrato</span>') + ' ' + flags + '</div>' +
+      '<p class="cp-papel">' + (i.papel ? esc(i.papel) : '<span class="muted">Sem intenção registrada — clique para descrever</span>') + '</p>' +
+      (d ? '<p class="cp-det"><span>🕒 ' + esc(schedSummary(d.schedule)) + '</span><span>📍 ' + esc(locSummary(d.locations)) + (d.geo_mode ? ' (' + esc(d.geo_mode) + ')' : '') + '</span></p>' : '') +
+      '</div></summary><form class="cp-form pf-form" data-name="' + esc(it.name) + '">' + form +
+      '<div class="pf-actions">' + (it.intent ? '<button type="button" class="bl-link cp-clear">Apagar intenção</button>' : '') + '<button type="submit" class="dm-btn dm-btn-primary dm-btn-sm">Salvar campanha</button></div></form></details>';
+  }
+  function campaignsCard(F, cc) {
+    var L = campaignsList(F, cc);
+    var body = L.items.length ? L.items.map(campaignRow).join('') : '<p class="muted small">As campanhas aparecem aqui quando o script v3 rodar e o agente enviar o retrato da conta.</p>';
+    return '<div class="dm-card cp-card" id="cp-card"><div class="dm-card-header"><h6 class="dm-card-title">Campanhas: configuração e intenção</h6><span class="small muted">' + (L.snapDate ? 'configuração detectada em ' + esc(atBr(L.snapDate)) : '') + '</span></div><div class="dm-card-body">' +
+      '<p class="small muted">A configuração (horário e locais) vem sozinha do Google Ads. Descreva o <b>porquê</b> de cada campanha: o agente respeita a intenção nas sugestões e avisa quando a configuração real fugir dela.</p>' + body + '</div></div>';
+  }
+  function bindCampaigns(F, cc) {
+    var card = document.getElementById('cp-card');
+    if (!card) { return; }
+    card.addEventListener('submit', function (ev) {
+      var form = ev.target.closest('.cp-form'); if (!form) { return; }
+      ev.preventDefault();
+      var btn = form.querySelector('button[type=submit]'), it = { name: form.getAttribute('data-name') };
+      Object.keys(CF).forEach(function (k) { var el = form.elements[k]; if (el) { it[k] = CF[k][1] === 'bool' ? el.checked : el.value; } });
+      busy(btn, 'Salvando…');
+      U.api('POST', 'profile', { client: F.client, campaigns: [it] }).then(function (res) {
+        F.profile = res;
+        flash(btn, true, res.changed && res.changed.length ? 'Salvo' : 'Nada mudou', 'Salvar campanha');
+        setTimeout(function () { refreshCampaigns(F, cc, it.name); }, 900);
+      }).catch(function (e) { flash(btn, false, e.message, 'Salvar campanha'); });
+    });
+    card.addEventListener('click', function (ev) {
+      var b = ev.target.closest('.cp-clear'); if (!b) { return; }
+      if (!b.classList.contains('confirm')) { b.classList.add('confirm'); b.textContent = 'Confirmar'; return; }
+      var name = b.closest('.cp-form').getAttribute('data-name');
+      busy(b, 'Apagando…');
+      U.api('POST', 'profile', { client: F.client, campaigns: [{ name: name, remove: true }] }).then(function (res) { F.profile = res; refreshCampaigns(F, cc); })
+        .catch(function (e) { b.disabled = false; b.textContent = '✗ ' + e.message; });
+    });
+  }
+  function refreshCampaigns(F, cc, openName) {
+    var card = document.getElementById('cp-card'), tmp = document.createElement('div');
+    tmp.innerHTML = campaignsCard(F, cc);
+    card.querySelector('.dm-card-body').innerHTML = tmp.querySelector('.dm-card-body').innerHTML;
+    if (openName) { Array.prototype.forEach.call(card.querySelectorAll('.cp-form'), function (f) { if (f.getAttribute('data-name') === openName) { f.closest('details').open = true; } }); }
+  }
+
   function ficha() {
     var F = CFG.ficha, p = F.profile, c = F.report;
     var cc = c || { name: F.client, account: p.account };
@@ -85,12 +184,14 @@
       '<form id="pf-note" class="pf-note-form"><textarea class="dm-input" name="note" rows="2" placeholder="Algo que vale sempre para esta conta"></textarea><button type="submit" class="dm-btn dm-btn-light dm-btn-sm">+ Adicionar nota</button></form>' +
       '<div id="pf-notes">' + notesHtml(p.notes) + '</div></div></div>' +
       '<div class="dm-card"><div class="dm-card-header"><h6 class="dm-card-title">Tarefas abertas</h6><a class="small" href="' + esc(CFG.kanbanUrl || '#') + '">Kanban →</a></div><div class="dm-card-body">' + tasksHtml(F.tasks || []) + '</div></div>' +
-      '<div class="dm-card pf-chat"><div class="dm-card-body"><p class="s-title">Pelo chat do Claude</p><p class="small muted">Numa conversa com o conector do painel, diga por exemplo: "registra na ' + esc(F.client.replace(/^(Aquecedores|Assistência|Assistencia) /, '')) + ' que reduzi o lance da campanha X em 15%" ou "anota na ficha que o cliente não atende sábado à tarde".</p></div></div>' +
+      '<div class="dm-card pf-chat"><div class="dm-card-body"><p class="s-title">Pelo chat do Claude</p><p class="small muted">Numa conversa com o conector do painel, diga por exemplo: "registra na ' + esc(F.client.replace(/^(Aquecedores|Assistência|Assistencia) /, '')) + ' que reduzi o lance da campanha X em 15%", "anota na ficha que o cliente não atende sábado à tarde" ou "a campanha Noite é para urgências, pode ter CPA até R$ 150".</p></div></div>' +
       '</div></div>' +
+      campaignsCard(F, cc) +
       (c && c.daily && c.daily.length ? '<div class="dm-card"><div class="dm-card-header"><h6 class="dm-card-title">Tendência</h6><span class="small muted">relatório de ' + esc(atBr(CFG.reportDate)) + '</span></div><div class="dm-card-body">' + UI.costChart(c.daily, UI.splitDateOf(c.daily), UI.marksFor(cc)) + '</div></div>' : '') +
       '<div class="iv-row">' + UI.interventionsCard(cc) + UI.configCard(cc) + '</div>';
     host.innerHTML = html;
 
+    bindCampaigns(F, cc);
     var form = document.getElementById('pf-form');
     form.addEventListener('submit', function (ev) {
       ev.preventDefault();

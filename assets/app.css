@@ -307,3 +307,21 @@ body.dmads-app-body {margin:0;background:#fffdfd}
 .dmads-root .pf-tasks li {font-size:13.5px;border-bottom:1px dashed var(--line);padding-bottom:8px}
 .dmads-root .pf-chat {background:var(--surface-sunken)}
 .dmads-root .pf-chat p {margin:0 0 4px}
+
+/* ---------- 1.6.0: intenção por campanha ---------- */
+.dmads-root .cp-card {margin-bottom:20px}
+.dmads-root .cp-item {border:1px solid var(--line);border-radius:var(--radius-md);margin-top:10px;background:var(--surface-raised)}
+.dmads-root .cp-item[open] {box-shadow:var(--shadow-card)}
+.dmads-root .cp-item.cp-paused {opacity:.75}
+.dmads-root .cp-item summary {cursor:pointer;list-style:none;padding:12px 14px}
+.dmads-root .cp-item summary::-webkit-details-marker {display:none}
+.dmads-root .cp-item summary::before {content:'▸';float:right;color:var(--ink-muted);transition:transform .15s}
+.dmads-root .cp-item[open] summary::before {transform:rotate(90deg)}
+.dmads-root .cp-name {display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--ink-heading)}
+.dmads-root .cp-papel {margin:4px 0 2px;font-size:13.5px;color:var(--ink-soft)}
+.dmads-root .cp-det {margin:4px 0 0;display:flex;flex-direction:column;gap:2px;font-size:12.5px;color:var(--ink-muted)}
+.dmads-root .cp-form {padding:4px 14px 14px;border-top:1px dashed var(--line)}
+.dmads-root .pf-check {grid-column:1/-1;display:flex;gap:8px;align-items:center;font-size:13px;color:var(--ink-soft);margin-top:-4px}
+.dmads-root .pf-actions {gap:12px;align-items:center}
+.dmads-root .cp-clear.confirm {color:var(--danger-text);font-weight:600}
+.dmads-root .cp-form .pf-wide {grid-column:1/-1}

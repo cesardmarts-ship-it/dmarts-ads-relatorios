@@ -49,6 +49,109 @@ function dmads_parse_number( $v ) {
 	return is_numeric( $v ) ? $v + 0 : '';
 }
 
+/** Intenção por campanha: chave => [rótulo, tipo (text|textarea|number|bool), ajuda]. */
+function dmads_campaign_fields() {
+	return array(
+		'papel'       => array( 'Papel da campanha', 'text', 'Ex.: cobre o horário comercial; só fim de semana; urgências à noite' ),
+		'cpa_alvo'    => array( 'CPA aceitável desta campanha (R$)', 'number', 'Deixe vazio para usar o da conta' ),
+		'programacao' => array( 'Programação: intenção', 'textarea', 'Ex.: só sáb e dom porque o cliente atende plantão' ),
+		'prog_fixa'   => array( 'Horário proposital (não sugerir mudar)', 'bool', '' ),
+		'geo'         => array( 'Locais: intenção', 'textarea', 'Ex.: foco em Moema e Vila Mariana; Osasco excluído de propósito' ),
+		'geo_fixo'    => array( 'Locais propositais (não sugerir mudar)', 'bool', '' ),
+		'travas'      => array( 'Não mexer em', 'textarea', 'Ex.: não sugerir aumento de orçamento; manter CPC manual' ),
+		'observacoes' => array( 'Observações', 'textarea', '' ),
+	);
+}
+
+/** Nomes de campanha conhecidos de um cliente: retrato atual, relatório mais recente e intenções já gravadas. */
+function dmads_client_campaigns( $client, $profile = null ) {
+	$names = array();
+	$cid   = dmads_client_cid( $client );
+	$snap  = $cid ? dmads_snapshot_get( $cid ) : null;
+	if ( $snap && ! empty( $snap['campaigns'] ) ) {
+		foreach ( $snap['campaigns'] as $c ) {
+			$names[] = (string) $c['name'];
+		}
+	}
+	$rep = $names ? null : dmads_get_report( '' ); // Nomes curtos do relatório só quando ainda não há retrato.
+	if ( $rep && ! empty( $rep['clients'] ) ) {
+		foreach ( $rep['clients'] as $rc ) {
+			if ( (string) $rc['name'] === $client && ! empty( $rc['campaigns'] ) ) {
+				foreach ( $rc['campaigns'] as $c ) {
+					$names[] = (string) $c['name'];
+				}
+			}
+		}
+	}
+	$raw = dmads_profiles_all();
+	$sl  = dmads_profile_slug( $client );
+	if ( isset( $raw[ $sl ]['campaigns'] ) ) {
+		foreach ( $raw[ $sl ]['campaigns'] as $c ) {
+			$names[] = (string) $c['name'];
+		}
+	}
+	return array_values( array_unique( array_filter( $names ) ) );
+}
+
+/** Acha a campanha pelo nome digitado ("noite", "07-12"). @return string|WP_Error */
+function dmads_resolve_campaign( $client, $name ) {
+	$all = dmads_client_campaigns( $client );
+	$n   = trim( dmads_norm_name( $name ) );
+	if ( '' === $n ) {
+		return new WP_Error( 'dmads_campaign', 'Informe a campanha.', array( 'status' => 400 ) );
+	}
+	foreach ( $all as $c ) {
+		if ( trim( dmads_norm_name( $c ) ) === $n ) {
+			return $c;
+		}
+	}
+	$hits = array();
+	foreach ( $all as $c ) {
+		if ( false !== strpos( ' ' . trim( dmads_norm_name( $c ) ) . ' ', ' ' . $n . ' ' ) ) {
+			$hits[] = $c;
+		}
+	}
+	if ( ! $hits ) {
+		foreach ( $all as $c ) {
+			if ( false !== strpos( dmads_norm_name( $c ), $n ) ) {
+				$hits[] = $c;
+			}
+		}
+	}
+	if ( 1 === count( $hits ) ) {
+		return $hits[0];
+	}
+	if ( ! $all ) {
+		return sanitize_text_field( $name ); // Ainda sem retrato: aceita o nome como veio.
+	}
+	return new WP_Error(
+		'dmads_campaign',
+		( $hits ? 'Mais de uma campanha combina com "' . $name . '": ' : 'Campanha "' . $name . '" não encontrada em ' . $client . '. Campanhas: ' ) . implode( ' | ', $hits ? $hits : $all ),
+		array( 'status' => 400 )
+	);
+}
+
+function dmads_clean_campaign_intent( $in, $old = array() ) {
+	$out = is_array( $old ) ? $old : array();
+	foreach ( dmads_campaign_fields() as $k => $d ) {
+		if ( ! array_key_exists( $k, $in ) ) {
+			continue;
+		}
+		$v = $in[ $k ];
+		if ( 'bool' === $d[1] ) {
+			$v = ! empty( $v ) && 'false' !== $v && '0' !== (string) $v;
+		} elseif ( 'number' === $d[1] ) {
+			$v = dmads_parse_number( $v );
+		} elseif ( 'textarea' === $d[1] ) {
+			$v = sanitize_textarea_field( $v );
+		} else {
+			$v = sanitize_text_field( $v );
+		}
+		$out[ $k ] = $v;
+	}
+	return $out;
+}
+
 function dmads_profile_slug( $client ) {
 	return sanitize_title( remove_accents( (string) $client ) );
 }
@@ -122,6 +225,7 @@ function dmads_profile_get( $client ) {
 		'account'    => isset( $p['account'] ) ? $p['account'] : '',
 		'fields'     => array(),
 		'notes'      => isset( $p['notes'] ) && is_array( $p['notes'] ) ? array_values( $p['notes'] ) : array(),
+		'campaigns'  => isset( $p['campaigns'] ) && is_array( $p['campaigns'] ) ? array_values( $p['campaigns'] ) : array(),
 		'updated_at' => isset( $p['updated_at'] ) ? $p['updated_at'] : '',
 	);
 	foreach ( dmads_profile_fields() as $k => $def ) {
@@ -146,13 +250,27 @@ function dmads_profile_for_agent( $client ) {
 			$filled[ $k ] = array( 'label' => $defs[ $k ][0], 'value' => $v );
 		}
 	}
+	$cdefs = dmads_campaign_fields();
+	$camps = array();
+	foreach ( $p['campaigns'] as $c ) {
+		$intent = array();
+		foreach ( $cdefs as $k => $d ) {
+			if ( isset( $c[ $k ] ) && '' !== $c[ $k ] && false !== $c[ $k ] ) {
+				$intent[ $k ] = array( 'label' => $d[0], 'value' => $c[ $k ] );
+			}
+		}
+		if ( $intent ) {
+			$camps[] = array( 'campaign' => $c['name'], 'intent' => $intent, 'updated_at' => isset( $c['updated_at'] ) ? $c['updated_at'] : '' );
+		}
+	}
 	return array(
 		'client'     => $p['client'],
 		'account'    => $p['account'],
 		'context'    => $filled,
 		'notes'      => $p['notes'],
+		'campaigns'  => $camps,
 		'updated_at' => $p['updated_at'],
-		'empty'      => ! $filled && ! $p['notes'],
+		'empty'      => ! $filled && ! $p['notes'] && ! $camps,
 	);
 }
 
@@ -191,6 +309,38 @@ function dmads_profile_update( $client, $ch, $via = 'painel' ) {
 	}
 	if ( isset( $ch['account'] ) && '' !== trim( (string) $ch['account'] ) ) {
 		$p['account'] = sanitize_text_field( $ch['account'] );
+	}
+	if ( ! empty( $ch['campaigns'] ) && is_array( $ch['campaigns'] ) ) {
+		$p['campaigns'] = isset( $p['campaigns'] ) && is_array( $p['campaigns'] ) ? $p['campaigns'] : array();
+		foreach ( $ch['campaigns'] as $ci ) {
+			$ci = (array) $ci;
+			if ( empty( $ci['name'] ) ) {
+				continue;
+			}
+			$cname = 'chat' === $via ? dmads_resolve_campaign( $client, $ci['name'] ) : sanitize_text_field( $ci['name'] );
+			if ( is_wp_error( $cname ) ) {
+				return $cname;
+			}
+			$ck  = dmads_profile_slug( $cname );
+			$old = isset( $p['campaigns'][ $ck ] ) ? $p['campaigns'][ $ck ] : array();
+			if ( ! empty( $ci['remove'] ) ) {
+				unset( $p['campaigns'][ $ck ] );
+				$changed[] = 'intenção removida: ' . $cname;
+				continue;
+			}
+			$new         = dmads_clean_campaign_intent( $ci, $old );
+			$new['name'] = $cname;
+			$cmp_old     = $old;
+			unset( $cmp_old['updated_at'], $cmp_old['via'] );
+			$cmp_new = $new;
+			unset( $cmp_new['updated_at'], $cmp_new['via'] );
+			if ( $cmp_old != $cmp_new ) { // phpcs:ignore Universal.Operators.StrictComparisons -- comparação de arrays.
+				$new['updated_at']        = wp_date( 'Y-m-d H:i' );
+				$new['via']               = 'chat' === $via ? 'chat' : 'painel';
+				$p['campaigns'][ $ck ] = $new;
+				$changed[]                = 'campanha: ' . $cname;
+			}
+		}
 	}
 	$note = null;
 	if ( isset( $ch['add_note'] ) && '' !== trim( (string) $ch['add_note'] ) ) {
@@ -321,6 +471,12 @@ add_action( 'wp_abilities_api_init', function () {
 		$fprops[ $k ] = array( 'type' => 'number' === $d[1] ? array( 'number', 'string' ) : 'string', 'description' => $d[0] );
 		$flist[]      = $k . ' (' . $d[0] . ')';
 	}
+	$cprops = array( 'name' => array( 'type' => 'string', 'description' => 'Nome ou parte do nome da campanha' ), 'remove' => array( 'type' => 'boolean' ) );
+	$clist  = array();
+	foreach ( dmads_campaign_fields() as $k => $d ) {
+		$cprops[ $k ] = array( 'type' => 'bool' === $d[1] ? 'boolean' : ( 'number' === $d[1] ? array( 'number', 'string' ) : 'string' ), 'description' => $d[0] );
+		$clist[]      = $k . ' (' . $d[0] . ')';
+	}
 	$types = dmads_event_types();
 	unset( $types['alerta'] );
 
@@ -352,7 +508,7 @@ add_action( 'wp_abilities_api_init', function () {
 
 	wp_register_ability( 'dmarts-ads/update-profile', array(
 		'label'               => 'Atualizar a ficha da conta',
-		'description'         => 'Atualiza a ficha de contexto de um cliente pelo chat. "client" aceita parte do nome ("mega", "cgtec"). Em "fields" mande só o que mudou; campos: ' . implode( ', ', $flist ) . '. "add_note" cria uma nota fixa (contexto que vale por tempo indeterminado, ex.: "cliente não atende sábado à tarde"); "remove_note" apaga uma nota pelo id. Antes de gravar, confirme com o César o texto exato.',
+		'description'         => 'Atualiza a ficha de contexto de um cliente pelo chat. "client" aceita parte do nome ("mega", "cgtec"). Em "fields" mande só o que mudou; campos: ' . implode( ', ', $flist ) . '. "add_note" cria uma nota fixa (contexto que vale por tempo indeterminado, ex.: "cliente não atende sábado à tarde"); "remove_note" apaga uma nota pelo id. "campaigns" grava a intenção de cada campanha (o porquê da configuração): [{name (parte do nome serve, ex.: "noite", "07-12"), ' . implode( ', ', $clist ) . '}]; mande só os campos que mudaram; remove=true apaga a intenção. Antes de gravar, confirme com o César o texto exato.',
 		'category'            => 'dmarts-ads',
 		'input_schema'        => array(
 			'type'       => 'object',
@@ -361,6 +517,10 @@ add_action( 'wp_abilities_api_init', function () {
 				'fields'      => array( 'type' => 'object', 'properties' => $fprops ),
 				'add_note'    => array( 'type' => 'string' ),
 				'remove_note' => array( 'type' => 'string' ),
+				'campaigns'   => array(
+					'type'  => 'array',
+					'items' => array( 'type' => 'object', 'properties' => $cprops, 'required' => array( 'name' ) ),
+				),
 			),
 			'required'   => array( 'client' ),
 		),

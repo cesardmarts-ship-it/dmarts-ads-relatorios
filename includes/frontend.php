@@ -82,6 +82,7 @@ function dmads_script_config( $view, $report ) {
 	if ( 'contas' === $view ) {
 		$extra['accounts']      = dmads_accounts_overview();
 		$extra['profileFields'] = dmads_profile_fields();
+		$extra['campaignFields'] = dmads_campaign_fields();
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- só navegação.
 		$want = isset( $_GET['cliente'] ) ? sanitize_text_field( wp_unslash( $_GET['cliente'] ) ) : '';
 		$name = '' !== $want ? dmads_resolve_client( $want ) : '';
