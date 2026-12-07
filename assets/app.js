@@ -114,6 +114,38 @@
   (CFG.taskKeys || []).forEach(function (k) { KEYS[k] = true; });
   var REPORT_DATE = (CFG.report && CFG.report.date) || '';
 
+  // ---------- saldos (dados ao vivo da tela Saldos) ----------
+  var BAL = {};
+  (CFG.balances || []).forEach(function (b) { BAL[String(b.cid)] = b; });
+  function balOf(c) { return BAL[String(c.account || '').replace(/\D/g, '')] || null; }
+  var BAL_TXT = { success: 'pos', warning: 'warn', danger: 'neg' };
+  function days(b) { return b.days_left === null || b.days_left === undefined ? '' : 'dura ~' + fmt(b.days_left, 1) + ' dia' + (b.days_left >= 2 ? 's' : ''); }
+  function balanceCell(c) {
+    var b = balOf(c);
+    if (!b || !b.enabled) { return '<span class="muted">—</span>'; }
+    if (b.estimated === null) { return '<span class="dm-badge dm-badge-info">Informe o saldo</span>'; }
+    return '<span class="' + (BAL_TXT[b.status.level] || '') + '">' + brl(b.estimated) + '</span>' +
+      '<div class="small"><span class="dm-badge ' + (LEVEL_BADGE[b.status.level] || 'dm-badge-light') + '">' + esc(b.status.label) + '</span></div>';
+  }
+  function rhythmCell(c) {
+    var b = balOf(c);
+    if (!b || !b.enabled || !b.avg_daily) { return '<span class="muted">—</span>'; }
+    return brl(b.avg_daily) + '/dia<div class="small muted">' + esc(days(b)) + '</div>';
+  }
+  function balanceStat(c) {
+    var b = balOf(c);
+    if (!b || !b.enabled) { return ''; }
+    var when = CFG.today && REPORT_DATE && CFG.today !== REPORT_DATE ? ' (agora)' : '';
+    var style = b.status.level === 'danger' ? 'background:var(--danger-subtle);color:var(--danger-text)'
+      : (b.status.level === 'warning' ? 'background:var(--warning-subtle);color:var(--warning-text)' : 'background:var(--success-subtle);color:var(--success-text)');
+    var line = b.estimated === null ? '<a href="' + esc(CFG.saldosUrl || '#') + '">Informe o saldo na tela Saldos</a>'
+      : '<span class="dm-badge ' + (LEVEL_BADGE[b.status.level] || 'dm-badge-light') + '">' + esc(b.status.label) + '</span> ' +
+        (b.avg_daily ? brl(b.avg_daily) + '/dia · ' + esc(days(b)) : 'mínimo ' + brl(b.min));
+    return '<div class="dm-card dm-card-body"><div class="dm-stat"><div class="dm-stat-icon" style="' + style + '"><svg class="dm-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M7 15h3"/></svg></div><div>' +
+      '<p class="dm-stat-label">Saldo estimado' + when + '</p><p class="dm-stat-value">' + (b.estimated === null ? '—' : brl(b.estimated, 0)) + '</p>' +
+      '<div class="dm-stat-delta">' + line + '</div></div></div></div>';
+  }
+
   function suggestions(items, client) {
     return '<ol class="sugg">' + (items || []).map(function (s) {
       var key = String(s.priority || '').toLowerCase();
@@ -142,6 +174,7 @@
       stat('Conversões', fmt(a.conversions, 0), 'target', S_NAV, delta(a.conversions, b.conversions, true)) +
       stat('CPA', ca !== null ? brl(ca) : '—', 'tag', S_INF, delta(ca, cb, false)) +
       stat('Cliques', fmt(a.clicks, 0), 'click', S_INF, delta(a.clicks, b.clicks, true)) +
+      balanceStat(c) +
       '</div><div class="two">' +
       '<div class="dm-card"><div class="dm-card-header"><h6 class="dm-card-title">Tendência</h6></div><div class="dm-card-body">' + costChart(c.daily, splitDateOf(c.daily)) + extraChart(c.extra_chart) + '</div></div>' +
       '<div class="dm-card"><div class="dm-card-header"><h6 class="dm-card-title">Sugestões</h6></div><div class="dm-card-body">' + suggestions(c.suggestions, c.name) + '</div></div>' +
@@ -175,6 +208,8 @@
         '<td class="num">' + brl(a.cost) + '<div class="small">' + arrow(pct(a.cost, b.cost)) + '</div></td>' +
         '<td class="num">' + fmt(a.conversions, 0) + '<div class="small">' + arrow(pct(a.conversions, b.conversions)) + '</div></td>' +
         '<td class="num">' + (ca !== null ? brl(ca) : '—') + '<div class="small muted">antes ' + (cb !== null ? brl(cb) : '—') + '</div></td>' +
+        '<td class="num">' + balanceCell(c) + '</td>' +
+        '<td class="num">' + rhythmCell(c) + '</td>' +
         '<td><span class="dm-badge ' + (LEVEL_BADGE[st.level] || 'dm-badge-light') + '">' + esc(st.label) + '</span></td></tr>';
     }).join('');
 
@@ -189,7 +224,7 @@
       (alerts ? '<div class="alerts">' + alerts + '</div>' : '') +
       (prios ? '<div class="dm-card"><div class="dm-card-header"><h6 class="dm-card-title">Prioridades da semana</h6></div><div class="dm-card-body"><ol class="priorities">' + prios + '</ol></div></div>' : '') +
       '<div class="section-title"><h5>Visão por cliente</h5><span class="muted small">Clique no nome para ver os detalhes</span></div>' +
-      '<div class="dm-card"><div class="dm-card-body tight"><div class="table-wrap"><table class="dm-table"><thead><tr><th>Cliente</th><th class="num">Custo 7d</th><th class="num">Conversões</th><th class="num">CPA</th><th>Situação</th></tr></thead><tbody>' + overview + '</tbody></table></div></div></div>' +
+      '<div class="dm-card"><div class="dm-card-body tight"><div class="table-wrap"><table class="dm-table"><thead><tr><th>Cliente</th><th class="num">Custo 7d</th><th class="num">Conversões</th><th class="num">CPA</th><th class="num">Saldo</th><th class="num">Ritmo</th><th>Situação</th></tr></thead><tbody>' + overview + '</tbody></table></div></div></div>' +
       clients.map(clientSection).join('') +
       '<footer><span>' + esc(r.source || '') + '</span><span>DM Arts · relatório de ' + esc(ddmm(r.date)) + '/' + esc(String(r.date).slice(0, 4)) + '</span></footer>';
     if (root) { root.innerHTML = html; }

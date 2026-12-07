@@ -74,6 +74,11 @@ function dmads_script_config( $view, $report ) {
 			'now'          => wp_date( 'Y-m-d\TH:i' ),
 		);
 	}
+	if ( 'relatorios' === $view ) {
+		$extra['balances'] = dmads_balances_view_all();
+		$extra['today']    = wp_date( 'Y-m-d' );
+		$extra['saldosUrl'] = dmads_app_url( array( 'tela' => 'saldos' ) );
+	}
 	return $extra + array(
 		'view'     => $view,
 		'report'   => $report,
