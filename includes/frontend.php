@@ -35,7 +35,7 @@ function dmads_app_url( $args = array() ) {
 function dmads_current_view() {
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- só navegação.
 	$v = isset( $_GET['tela'] ) ? sanitize_key( wp_unslash( $_GET['tela'] ) ) : 'relatorios';
-	return in_array( $v, array( 'relatorios', 'contas', 'kanban', 'saldos', 'historico' ), true ) ? $v : 'relatorios';
+	return in_array( $v, array( 'relatorios', 'contas', 'kanban', 'saldos', 'historico', 'cliques' ), true ) ? $v : 'relatorios';
 }
 
 /** Nomes de clientes conhecidos: do relatório mais recente e dos cartões existentes. */
@@ -121,6 +121,22 @@ function dmads_script_config( $view, $report ) {
 			$extra['fichaError'] = is_wp_error( $name ) ? $name->get_error_message() : 'Cliente não encontrado.';
 		}
 	}
+	if ( 'cliques' === $view ) {
+		$ts                 = dmads_tag_settings();
+		$extra['tagSites']  = dmads_tag_sites_view();
+		$extra['bridgeCode'] = dmads_clicks_bridge_code();
+		$extra['bridgeAt']  = $ts['bridge_at'];
+		$extra['bridgeError'] = $ts['bridge_error'];
+		$latest             = dmads_get_report( '' );
+		$gconv              = array();
+		if ( $latest && ! empty( $latest['clients'] ) ) {
+			foreach ( $latest['clients'] as $c ) {
+				$gconv[ (string) $c['name'] ] = isset( $c['daily'] ) ? $c['daily'] : array();
+			}
+		}
+		$extra['googleDaily'] = (object) $gconv;
+		$extra['reportDate']  = $latest ? $latest['date'] : '';
+	}
 	if ( 'historico' === $view ) {
 		$extra['events'] = dmads_events_list( array( 'since' => wp_date( 'Y-m-d', time() - 365 * DAY_IN_SECONDS ), 'limit' => 1000 ) );
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- só filtro de exibição.
@@ -195,6 +211,7 @@ function dmads_render_app() {
 		'saldos'     => 'Saldos',
 		'historico'  => 'Histórico',
 		'contas'     => 'Contas',
+		'cliques'    => 'Cliques dos sites',
 	);
 	?><!doctype html>
 <html lang="pt-BR">
@@ -237,6 +254,8 @@ function dmads_render_app() {
 						echo ' <span class="nav-count">' . (int) $low . '</span>';
 					}
 					?></a>
+				<a class="navlink<?php echo 'cliques' === $view ? ' active' : ''; ?>" href="<?php echo esc_url( dmads_app_url( array( 'tela' => 'cliques' ) ) ); ?>"<?php echo 'cliques' === $view ? ' aria-current="page"' : ''; ?>>
+					<svg class="dm-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v3M3 9h3M5 5l2 2M12 12l8 3-3 2-2 3z"/></svg> Cliques</a>
 				<a class="navlink<?php echo 'historico' === $view ? ' active' : ''; ?>" href="<?php echo esc_url( dmads_app_url( array( 'tela' => 'historico' ) ) ); ?>"<?php echo 'historico' === $view ? ' aria-current="page"' : ''; ?>>
 					<svg class="dm-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg> Histórico</a>
 				<button type="button" class="navbtn nav-register" data-register="1">+ Registrar</button>
@@ -269,6 +288,8 @@ function dmads_render_app() {
 			<div id="dmads-historico"></div>
 		<?php elseif ( 'contas' === $view ) : ?>
 			<div id="dmads-contas"></div>
+		<?php elseif ( 'cliques' === $view ) : ?>
+			<div id="dmads-cliques"></div>
 		<?php elseif ( $report ) : ?>
 			<?php if ( ! empty( $report['period']['current'] ) ) : ?>
 				<p class="period muted small">Período: <?php echo esc_html( $report['period']['current'] ); ?> · comparado com <?php echo esc_html( isset( $report['period']['previous'] ) ? $report['period']['previous'] : '' ); ?></p>
@@ -291,6 +312,8 @@ function dmads_render_app() {
 <script src="<?php echo esc_url( DMADS_URL . 'assets/historico.js?ver=' . $ver ); ?>"></script>
 <?php elseif ( 'contas' === $view ) : ?>
 <script src="<?php echo esc_url( DMADS_URL . 'assets/contas.js?ver=' . $ver ); ?>"></script>
+<?php elseif ( 'cliques' === $view ) : ?>
+<script src="<?php echo esc_url( DMADS_URL . 'assets/cliques.js?ver=' . $ver ); ?>"></script>
 <?php endif; ?>
 </body>
 </html>

@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.3
 Requires PHP: 7.4
-Stable tag: 1.6.2
+Stable tag: 1.7.0
 License: GPLv2 or later
 
 Painel de relatórios diários de Google Ads, com o tema DM Arts.
@@ -48,6 +48,13 @@ Ative "Ativar atualizações automáticas" em Plugins para instalar sozinho, ou 
 "dmarts-ads/update-plugin" para instalar na hora. A origem é fixa no código.
 
 == Changelog ==
+
+= 1.7.0 =
+* Tag de rastreamento dos sites (uma linha no cabeçalho): guarda a origem do visitante (gclid, UTMs, campanha) e registra cliques em WhatsApp, telefone, e-mail e formulário. Pode transformar números escritos como texto em links.
+* Evento dmads_contact no dataLayer, para o GTM disparar conversões do Google Ads.
+* Tela "Cliques": contatos por dia, origem, número, campanha, palavra, página e dispositivo; comparação com as conversões do Google; IPs com muitos cliques.
+* Planilha de cada cliente como registro oficial, preenchida pela ponte dos cliques (Apps Script) a cada 5 minutos. O painel guarda 180 dias.
+* Ability get-site-clicks para o agente diário (só contagens).
 
 = 1.6.2 =
 * Abilities list-ready-actions, get-ready-action e mark-action: protocolo para aplicar pelo chat as alterações prontas (simulação, confirmação, registro no histórico).
