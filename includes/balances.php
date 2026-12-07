@@ -272,13 +272,16 @@ function dmads_balance_add_topup( $cid, $amount, $at, $note = '' ) {
 	if ( null === $n || $n <= 0 || null === $at ) {
 		return new WP_Error( 'dmads_balance_topup', 'Informe o valor da recarga e a data/hora.', array( 'status' => 400 ) );
 	}
-	$acc['topups'][]   = array(
+	$topup             = array(
 		'amount' => $n,
 		'at'     => $at,
 		'note'   => sanitize_text_field( $note ),
 	);
+	$acc['topups'][]   = $topup;
 	$acc['last_alert'] = array();
-	return dmads_balance_view( dmads_balance_put( $acc ) );
+	$view              = dmads_balance_view( dmads_balance_put( $acc ) );
+	do_action( 'dmads_balance_topup', $view, $topup );
+	return $view;
 }
 
 function dmads_balance_remove_topup( $cid, $index ) {

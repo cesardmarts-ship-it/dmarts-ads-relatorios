@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.3
 Requires PHP: 7.4
-Stable tag: 1.3.2
+Stable tag: 1.4.0
 License: GPLv2 or later
 
 Painel de relatórios diários de Google Ads, com o tema DM Arts.
@@ -48,6 +48,15 @@ Ative "Ativar atualizações automáticas" em Plugins para instalar sozinho, ou 
 "dmarts-ads/update-plugin" para instalar na hora. A origem é fixa no código.
 
 == Changelog ==
+
+= 1.4.0 =
+* Alertas com ✓ Resolvido / Ciente e observação; lista "Alertas tratados" no relatório.
+* Nova tela Histórico (geral e por conta): intervenções, importantes e alertas tratados, com filtros e efeito medido.
+* Botão "+ Registrar" para anotar intervenções; cartões concluídos do Kanban e recargas entram no histórico sozinhos.
+* Retrato diário das contas (status, lance, orçamento, redes, programação, locais, conversões) com detecção automática de mudanças.
+* Cartão "Configuração da conta" com mapa de programação × conversões, locais e cidades de origem dos cliques.
+* Marcadores de intervenção no gráfico de custo.
+* Novas habilidades para o agente: add-events, list-events, set-event-effect, save-snapshots.
 = 1.3.2 =
 * Relatórios: colunas Saldo e Ritmo na Visão por cliente e card "Saldo estimado" em cada cliente, com os dados ao vivo da tela Saldos.
 

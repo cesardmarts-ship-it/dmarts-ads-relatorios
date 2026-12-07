@@ -150,6 +150,7 @@ function dmads_update_task( $id, $f ) {
 		update_post_meta( $post->ID, '_dmads_status', $f['status'] );
 		if ( 'done' === $f['status'] && 'done' !== $old ) {
 			update_post_meta( $post->ID, '_dmads_done_at', current_time( 'Y-m-d' ) );
+			$became_done = true;
 		} elseif ( 'done' !== $f['status'] ) {
 			delete_post_meta( $post->ID, '_dmads_done_at' );
 		}
@@ -178,7 +179,11 @@ function dmads_update_task( $id, $f ) {
 		$fresh = get_post( $post->ID );
 		update_post_meta( $post->ID, '_dmads_key', dmads_task_key( get_post_meta( $post->ID, '_dmads_client', true ), $fresh->post_title ) );
 	}
-	return dmads_task_to_array( get_post( $post->ID ) );
+	$task = dmads_task_to_array( get_post( $post->ID ) );
+	if ( ! empty( $became_done ) ) {
+		do_action( 'dmads_task_done', $task );
+	}
+	return $task;
 }
 
 /** Lista cartões com filtros opcionais: status, client, done_since (AAAA-MM-DD). */

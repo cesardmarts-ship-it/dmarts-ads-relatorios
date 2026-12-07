@@ -35,7 +35,7 @@ function dmads_app_url( $args = array() ) {
 function dmads_current_view() {
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- só navegação.
 	$v = isset( $_GET['tela'] ) ? sanitize_key( wp_unslash( $_GET['tela'] ) ) : 'relatorios';
-	return in_array( $v, array( 'relatorios', 'kanban', 'saldos' ), true ) ? $v : 'relatorios';
+	return in_array( $v, array( 'relatorios', 'kanban', 'saldos', 'historico' ), true ) ? $v : 'relatorios';
 }
 
 /** Nomes de clientes conhecidos: do relatório mais recente e dos cartões existentes. */
@@ -74,7 +74,31 @@ function dmads_script_config( $view, $report ) {
 			'now'          => wp_date( 'Y-m-d\TH:i' ),
 		);
 	}
+	$extra['eventTypes']   = dmads_event_types();
+	$extra['eventSources'] = dmads_event_sources();
+	$extra['now']          = wp_date( 'Y-m-d\TH:i' );
+	$extra['histUrl']      = dmads_app_url( array( 'tela' => 'historico' ) );
+	if ( 'historico' === $view ) {
+		$extra['events'] = dmads_events_list( array( 'since' => wp_date( 'Y-m-d', time() - 365 * DAY_IN_SECONDS ), 'limit' => 1000 ) );
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- só filtro de exibição.
+		$extra['filterClient'] = isset( $_GET['cliente'] ) ? sanitize_text_field( wp_unslash( $_GET['cliente'] ) ) : '';
+	}
 	if ( 'relatorios' === $view ) {
+		$extra['events']    = dmads_events_list( array( 'since' => wp_date( 'Y-m-d', time() - 60 * DAY_IN_SECONDS ), 'limit' => 400 ) );
+		$extra['acks']      = (object) dmads_alert_acks();
+		$snaps              = array();
+		foreach ( dmads_snapshots_all() as $cid => $sn ) {
+			if ( ! empty( $sn['current'] ) ) {
+				$snaps[ (string) $cid ] = $sn['current'];
+			}
+		}
+		$extra['snapshots'] = (object) $snaps;
+		$extra['alertKeys'] = array();
+		if ( $report && ! empty( $report['alerts'] ) ) {
+			foreach ( (array) $report['alerts'] as $al ) {
+				$extra['alertKeys'][] = dmads_alert_key( (array) $al );
+			}
+		}
 		$extra['balances'] = dmads_balances_view_all();
 		$extra['today']    = wp_date( 'Y-m-d' );
 		$extra['saldosUrl'] = dmads_app_url( array( 'tela' => 'saldos' ) );
@@ -125,6 +149,7 @@ function dmads_render_app() {
 		'relatorios' => 'Relatórios',
 		'kanban'     => 'Kanban de otimizações',
 		'saldos'     => 'Saldos',
+		'historico'  => 'Histórico',
 	);
 	?><!doctype html>
 <html lang="pt-BR">
@@ -165,6 +190,9 @@ function dmads_render_app() {
 						echo ' <span class="nav-count">' . (int) $low . '</span>';
 					}
 					?></a>
+				<a class="navlink<?php echo 'historico' === $view ? ' active' : ''; ?>" href="<?php echo esc_url( dmads_app_url( array( 'tela' => 'historico' ) ) ); ?>"<?php echo 'historico' === $view ? ' aria-current="page"' : ''; ?>>
+					<svg class="dm-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg> Histórico</a>
+				<button type="button" class="navbtn nav-register" data-register="1">+ Registrar</button>
 				<span class="nav-spacer"></span>
 				<?php if ( 'relatorios' === $view && $list ) : ?>
 					<form method="get" action="<?php echo esc_url( dmads_app_url() ); ?>" class="nav-form">
@@ -190,6 +218,8 @@ function dmads_render_app() {
 			<div id="dmads-kanban"></div>
 		<?php elseif ( 'saldos' === $view ) : ?>
 			<div id="dmads-saldos"></div>
+		<?php elseif ( 'historico' === $view ) : ?>
+			<div id="dmads-historico"></div>
 		<?php elseif ( $report ) : ?>
 			<?php if ( ! empty( $report['period']['current'] ) ) : ?>
 				<p class="period muted small">Período: <?php echo esc_html( $report['period']['current'] ); ?> · comparado com <?php echo esc_html( isset( $report['period']['previous'] ) ? $report['period']['previous'] : '' ); ?></p>
@@ -203,10 +233,13 @@ function dmads_render_app() {
 </div>
 <script>window.DMADS = <?php echo dmads_json_for_script( $cfg ); // phpcs:ignore WordPress.Security.EscapeOutput -- JSON com HEX_TAG/AMP/APOS/QUOT. ?>;</script>
 <script src="<?php echo esc_url( DMADS_URL . 'assets/app.js?ver=' . $ver ); ?>"></script>
+<script src="<?php echo esc_url( DMADS_URL . 'assets/events-ui.js?ver=' . $ver ); ?>"></script>
 <?php if ( 'kanban' === $view ) : ?>
 <script src="<?php echo esc_url( DMADS_URL . 'assets/kanban.js?ver=' . $ver ); ?>"></script>
 <?php elseif ( 'saldos' === $view ) : ?>
 <script src="<?php echo esc_url( DMADS_URL . 'assets/saldos.js?ver=' . $ver ); ?>"></script>
+<?php elseif ( 'historico' === $view ) : ?>
+<script src="<?php echo esc_url( DMADS_URL . 'assets/historico.js?ver=' . $ver ); ?>"></script>
 <?php endif; ?>
 </body>
 </html>

@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       DM Arts — Relatórios Google Ads
  * Description:       Painel de relatórios diários de Google Ads dos clientes, com o tema DM Arts. Recebe os relatórios do agente do Claude pela API REST ou pelo MCP (Abilities API).
- * Version:           1.3.2
+ * Version:           1.4.0
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            DM Arts
@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'DMADS_VERSION', '1.3.2' );
+define( 'DMADS_VERSION', '1.4.0' );
 define( 'DMADS_FILE', __FILE__ );
 define( 'DMADS_URL', plugin_dir_url( __FILE__ ) );
 define( 'DMADS_CAP', 'manage_options' );
@@ -480,6 +480,7 @@ add_action( 'admin_enqueue_scripts', function ( $hook ) {
 	wp_enqueue_style( 'dmads-theme', DMADS_URL . 'assets/dmarts-theme.css', array(), DMADS_VERSION );
 	wp_enqueue_style( 'dmads-app', DMADS_URL . 'assets/app.css', array( 'dmads-theme' ), DMADS_VERSION );
 	wp_enqueue_script( 'dmads-app', DMADS_URL . 'assets/app.js', array(), DMADS_VERSION, true );
+	wp_enqueue_script( 'dmads-events', DMADS_URL . 'assets/events-ui.js', array( 'dmads-app' ), DMADS_VERSION, true );
 	$report = dmads_get_report( dmads_selected_date() );
 	wp_add_inline_script( 'dmads-app', 'window.DMADS = ' . dmads_json_for_script( dmads_script_config( 'relatorios', $report ) ) . ';', 'before' );
 } );
@@ -589,6 +590,7 @@ add_action( 'admin_post_dmads_import', function () {
 
 require_once __DIR__ . '/includes/tasks.php';
 require_once __DIR__ . '/includes/balances.php';
+require_once __DIR__ . '/includes/events.php';
 require_once __DIR__ . '/includes/frontend.php';
 
 register_activation_hook( __FILE__, function () {

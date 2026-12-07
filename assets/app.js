@@ -58,7 +58,8 @@
   }
 
   // ---------- gráficos (SVG) ----------
-  function costChart(daily, splitDate) {
+  function costChart(daily, splitDate, marks) {
+    marks = marks || {};
     if (!daily || !daily.length) { return ''; }
     var W = 640, H = 190, pl = 8, pb = 34, pt = 22, n = daily.length, bw = (W - pl * 2) / n;
     var mx = Math.max.apply(null, daily.map(function (d) { return Number(d.cost) || 0; })) || 1;
@@ -72,9 +73,16 @@
         out.push('<text class="cv-lbl" x="' + (x + bw * 0.32).toFixed(1) + '" y="' + (y - 6).toFixed(1) + '" text-anchor="middle">' + short(d.conversions) + '</text>');
       }
       out.push('<text class="ax-lbl" x="' + (x + bw * 0.32).toFixed(1) + '" y="' + (H - pb + 16) + '" text-anchor="middle">' + ddmm(d.date) + '</text>');
+      var mk = marks[String(d.date).slice(0, 10)];
+      if (mk && mk.length) {
+        var cx = (x + bw * 0.32).toFixed(1);
+        out.push('<g class="mk"><line x1="' + cx + '" x2="' + cx + '" y1="12" y2="' + (H - pb) + '"/><circle cx="' + cx + '" cy="8" r="6"/>' +
+          '<text x="' + cx + '" y="11" text-anchor="middle">' + (mk.length > 9 ? '+' : mk.length) + '</text><title>' + esc(ddmm(d.date) + ': ' + mk.join(' · ')) + '</title></g>');
+      }
     });
     out.push('<line class="ax" x1="' + pl + '" x2="' + (W - pl) + '" y1="' + (H - pb) + '" y2="' + (H - pb) + '"/>');
-    return '<figure class="chart"><figcaption><span>Custo diário e conversões, últimos ' + n + ' dias</span><span class="legend"><i class="sw sw-prev"></i>Semana anterior <i class="sw sw-now"></i>Últimos 7 dias <b class="cv-key">n</b> conversões</span></figcaption>' +
+    var hasMk = Object.keys(marks).length > 0;
+    return '<figure class="chart"><figcaption><span>Custo diário e conversões, últimos ' + n + ' dias</span><span class="legend"><i class="sw sw-prev"></i>Semana anterior <i class="sw sw-now"></i>Últimos 7 dias <b class="cv-key">n</b> conversões' + (hasMk ? ' <b class="mk-key">1</b> intervenções' : '') + '</span></figcaption>' +
       '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Custo diário">' + out.join('') + '</svg></figure>';
   }
   function extraChart(ch) {
@@ -162,6 +170,155 @@
     if (!daily || daily.length < 7) { return null; }
     return daily[daily.length - 7].date;
   }
+
+  // ---------- histórico, retratos e alertas tratados ----------
+  var EVENTS = (CFG.events || []);
+  var ACKS = CFG.acks || {};
+  var SNAPS = CFG.snapshots || {};
+  var TYPES = CFG.eventTypes || {};
+  var SOURCES = CFG.eventSources || {};
+  function cidOf(c) { return String(c.account || '').replace(/\D/g, ''); }
+  function eventsFor(c) {
+    var cid = cidOf(c);
+    return EVENTS.filter(function (e) { return e.source !== 'alerta' && ((cid && e.cid === cid) || e.client === c.name); });
+  }
+  function marksFor(c) {
+    var m = {};
+    eventsFor(c).forEach(function (e) {
+      var d = String(e.at || '').slice(0, 10);
+      (m[d] = m[d] || []).push(e.title);
+    });
+    return m;
+  }
+  function atShort(at) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(at || ''); return m ? m[3] + '/' + m[2] : ''; }
+  function interventionsCard(c) {
+    var list = eventsFor(c).slice(0, 6);
+    var url = (CFG.histUrl || '#') + (String(CFG.histUrl || '').indexOf('?') >= 0 ? '&' : '?') + 'cliente=' + encodeURIComponent(c.name);
+    var body = list.length ? '<ul class="iv-list">' + list.map(function (e) {
+      return '<li><span class="iv-date">' + esc(atShort(e.at)) + '</span><div><span class="iv-type">' + esc(TYPES[e.type] || e.type) + (e.important ? ' ★' : '') + '</span>' +
+        '<p class="iv-title">' + esc(e.title) + '</p>' + (e.effect ? '<p class="iv-effect">' + esc(e.effect) + '</p>' : '') +
+        '<p class="iv-src">' + esc(SOURCES[e.source] || e.source) + '</p></div></li>';
+    }).join('') + '</ul>' : '<p class="muted small">Nenhuma intervenção registrada nos últimos 60 dias.</p>';
+    return '<div class="dm-card"><div class="dm-card-header"><h6 class="dm-card-title">Últimas intervenções</h6>' +
+      '<button type="button" class="dm-btn dm-btn-light dm-btn-sm" data-register="1" data-client="' + esc(c.name) + '">+ Registrar</button></div>' +
+      '<div class="dm-card-body">' + body + '<p class="small"><a href="' + esc(url) + '">Ver histórico completo da conta →</a></p></div></div>';
+  }
+
+  var DOW = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+  var DOW_KEY = { seg: 0, mon: 0, ter: 1, tue: 1, qua: 2, wed: 2, qui: 3, thu: 3, sex: 4, fri: 4, sab: 5, 'sáb': 5, sat: 5, dom: 6, sun: 6 };
+  function scheduleGrid(campaigns) {
+    var on = [], any = false, unrestricted = false;
+    for (var d = 0; d < 7; d++) { on.push([]); for (var h = 0; h < 24; h++) { on[d].push(false); } }
+    (campaigns || []).forEach(function (c) {
+      if (String(c.status).toUpperCase() !== 'ENABLED') { return; }
+      if (!c.schedule || !c.schedule.length) { unrestricted = true; return; }
+      c.schedule.forEach(function (str) {
+        var m = /^\s*([a-zA-ZáÁ]{3})\w*\s+(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})/.exec(str);
+        if (!m) { return; }
+        var dd = DOW_KEY[m[1].toLowerCase()];
+        if (dd === undefined) { return; }
+        var start = Number(m[2]) + Number(m[3]) / 60, end = Number(m[4]) + Number(m[5]) / 60;
+        if (end === 0) { end = 24; }
+        for (var hh = 0; hh < 24; hh++) { if (hh + 1 > start && hh < end) { on[dd][hh] = true; any = true; } }
+      });
+    });
+    if (unrestricted) { for (var a = 0; a < 7; a++) { for (var b = 0; b < 24; b++) { on[a][b] = true; } } }
+    return { on: on, restricted: any && !unrestricted, unknown: !any && !unrestricted };
+  }
+  function heatmap(snap) {
+    var g = scheduleGrid(snap.campaigns);
+    var perf = {}, mx = 0;
+    (snap.dow_hour || []).forEach(function (r) { var k = r[0] + '-' + r[1]; perf[k] = r; if (r[4] > mx) { mx = r[4]; } });
+    var head = '<tr><th></th>' + Array.apply(null, Array(24)).map(function (_, h) { return '<th>' + (h % 3 === 0 ? h : '') + '</th>'; }).join('') + '</tr>';
+    var rows = DOW.map(function (lbl, d) {
+      return '<tr><th>' + lbl + '</th>' + Array.apply(null, Array(24)).map(function (_, h) {
+        var r = perf[d + '-' + h], conv = r ? r[4] : 0, a = mx ? conv / mx : 0;
+        var tip = lbl + ' ' + h + 'h: ' + (r ? short(r[4]) + ' conv., ' + brl(r[3]) + ', ' + fmt(r[2], 0) + ' cliques' : 'sem dados') + (g.on[d][h] ? '' : ' · fora da programação');
+        return '<td class="' + (g.on[d][h] ? 'on' : 'off') + '" style="--a:' + a.toFixed(2) + '" title="' + esc(tip) + '"></td>';
+      }).join('') + '</tr>';
+    }).join('');
+    var note = g.unknown ? 'Programação não informada.' : (g.restricted ? 'Células com contorno = horário em que alguma campanha ativa veicula.' : 'Pelo menos uma campanha ativa veicula o dia todo.');
+    return '<div class="hm-wrap"><table class="hm"><thead>' + head + '</thead><tbody>' + rows + '</tbody></table></div>' +
+      '<p class="small muted">Cor = conversões dos últimos 30 dias por dia da semana e hora. ' + esc(note) + '</p>';
+  }
+  var ST_PT = { ELIGIBLE: 'Qualificada', LIMITED: 'Limitada', LEARNING: 'Em aprendizado', PAUSED: 'Pausada', NOT_ELIGIBLE: 'Não qualificada', ENDED: 'Encerrada', PENDING: 'Pendente', MISCONFIGURED: 'Configuração incorreta', REMOVED: 'Removida', ENABLED: 'Ativa' };
+  var RS_PT = { BUDGET_CONSTRAINED: 'limitada pelo orçamento', CAMPAIGN_PAUSED: 'campanha pausada', CAMPAIGN_ENDED: 'campanha encerrada', HAS_ADS_LIMITED_BY_POLICY: 'anúncios limitados pela política', HAS_ADS_DISAPPROVED: 'anúncios reprovados', MOST_ADS_UNDER_REVIEW: 'anúncios em análise', BIDDING_STRATEGY_LEARNING: 'estratégia em aprendizado', BIDDING_STRATEGY_LIMITED: 'estratégia limitada', BIDDING_STRATEGY_MISCONFIGURED: 'estratégia mal configurada', BIDDING_STRATEGY_CONSTRAINED: 'estratégia restrita', MISSING_INVOICE_SETUP: 'faturamento não configurado', NO_ACTIVE_ADS: 'sem anúncios ativos', AD_GROUPS_PAUSED: 'grupos pausados', CAMPAIGN_PENDING: 'campanha pendente', NOT_ELIGIBLE: 'não qualificada' };
+  function ptStatus(v) { return ST_PT[String(v).toUpperCase()] || v; }
+  function ptReasons(v) { return String(v || '').split(/\s*,\s*/).filter(String).map(function (r) { return RS_PT[r.toUpperCase()] || r.toLowerCase().replace(/_/g, ' '); }).join(', '); }
+  function configCard(c) {
+    var snap = SNAPS[cidOf(c)];
+    if (!snap) {
+      return '<div class="dm-card"><div class="dm-card-header"><h6 class="dm-card-title">Configuração da conta</h6></div><div class="dm-card-body"><p class="muted small">Aparece depois que o script de exportação v3 rodar e o agente enviar o primeiro retrato da conta.</p></div></div>';
+    }
+    var camps = (snap.campaigns || []).map(function (k) {
+      var st = String(k.primary_status || k.status || '');
+      var cls = /ELIGIBLE|SERVING/.test(st) && !/NOT/.test(st) ? 'dm-badge-success' : (/LIMITED|LEARNING/.test(st) ? 'dm-badge-warning' : (/PAUSED|ENDED|REMOVED/.test(st) || String(k.status).toUpperCase() === 'PAUSED' ? 'dm-badge-light' : 'dm-badge-danger'));
+      return '<tr><td class="dm-strong">' + esc(k.name) + (k.status_reasons ? '<div class="small muted">' + esc(ptReasons(k.status_reasons)) + '</div>' : '') + '</td>' +
+        '<td><span class="dm-badge ' + cls + '">' + esc(st ? ptStatus(st) : '—') + '</span></td>' +
+        '<td>' + esc(k.bidding || '—') + (k.target ? '<div class="small muted">' + esc(k.target) + '</div>' : '') + '</td>' +
+        '<td class="num">' + (k.budget !== null && k.budget !== undefined ? brl(k.budget) : '—') + '</td>' +
+        '<td class="small">' + esc(k.networks || '—') + '</td>' +
+        '<td class="small">' + esc(k.geo_mode || '—') + '<div class="muted">' + (k.locations ? k.locations.length : 0) + ' local(is) · ' + (k.schedule && k.schedule.length ? k.schedule.length + ' faixa(s)' : 'dia todo') + '</div></td></tr>';
+    }).join('');
+    var locs = {};
+    (snap.campaigns || []).forEach(function (k) { (k.locations || []).forEach(function (l) { locs[l] = true; }); });
+    var geo = (snap.geo || []).slice(0, 8).map(function (gg) {
+      return '<tr><td>' + esc(gg.name) + (gg.targeted === false ? ' <span class="dm-badge dm-badge-warning">fora da segmentação</span>' : '') + '</td><td class="num">' + fmt(gg.clicks, 0) + '</td><td class="num">' + brl(gg.cost) + '</td><td class="num">' + short(gg.conv) + '</td></tr>';
+    }).join('');
+    return '<div class="dm-card cfg-card"><div class="dm-card-header"><h6 class="dm-card-title">Configuração da conta</h6><span class="small muted">retrato de ' + esc(ddmm(snap.date)) + '</span></div><div class="dm-card-body">' +
+      '<div class="table-wrap"><table class="dm-table cfg-table"><thead><tr><th>Campanha</th><th>Status</th><th>Lance</th><th class="num">Orçamento/dia</th><th>Redes</th><th>Locais</th></tr></thead><tbody>' + camps + '</tbody></table></div>' +
+      '<div class="two cfg-two"><div><p class="s-title">Programação × conversões</p>' + heatmap(snap) + '</div>' +
+      '<div><p class="s-title">Locais segmentados</p><p class="loc-chips">' + (Object.keys(locs).length ? Object.keys(locs).sort().map(function (l) { return '<span class="loc-chip' + (/exclu/i.test(l) ? ' neg' : '') + '">' + esc(l) + '</span>'; }).join('') : '<span class="muted small">Nenhum local informado.</span>') + '</p>' +
+      (geo ? '<p class="s-title">De onde vêm os cliques (30 dias)</p><table class="dm-table geo-table"><thead><tr><th>Cidade</th><th class="num">Cliques</th><th class="num">Custo</th><th class="num">Conv.</th></tr></thead><tbody>' + geo + '</tbody></table>' : '') +
+      '</div></div></div></div>';
+  }
+
+  // Alertas com ✓ (Resolvido / Ciente)
+  function alertKey(al, i) { return (CFG.alertKeys && CFG.alertKeys[i]) || ('t-' + i); }
+  function alertsHtml(r) {
+    var open = [], done = [];
+    (r.alerts || []).forEach(function (al, i) {
+      var key = alertKey(al, i), ack = ACKS[key];
+      if (ack) { done.push({ al: al, key: key, ack: ack }); } else { open.push({ al: al, key: key, i: i }); }
+    });
+    var html = open.map(function (o) {
+      var al = o.al;
+      return '<div class="dm-alert dm-alert-' + (LEVEL_BADGE[al.level] ? al.level : 'info') + ' al-row" data-key="' + esc(o.key) + '" data-i="' + o.i + '">' + icon('alert') +
+        '<div class="al-text"><strong>' + esc(al.title) + '</strong> ' + esc(al.body) + '<div class="al-form" hidden></div></div>' +
+        '<div class="al-btns"><button type="button" class="al-ack" data-ack="resolvido">✓ Resolvido</button><button type="button" class="al-ack" data-ack="ciente">Ciente</button></div></div>';
+    }).join('');
+    if (done.length) {
+      html += '<details class="al-done"><summary>Alertas tratados (' + done.length + ')</summary><ul>' + done.map(function (d) {
+        var persists = d.ack.at && r.date && d.ack.at.slice(0, 10) < r.date;
+        return '<li><span class="dm-badge ' + (d.ack.ack === 'resolvido' ? 'dm-badge-success' : 'dm-badge-light') + '">' + (d.ack.ack === 'resolvido' ? '✓ Resolvido' : 'Ciente') + '</span> ' +
+          (persists ? '<span class="dm-badge dm-badge-warning">persiste</span> ' : '') + '<b>' + esc(d.al.title) + '</b> <span class="muted small">em ' + esc(atShort(d.ack.at)) + (d.ack.note ? ' · ' + esc(d.ack.note) : '') + '</span></li>';
+      }).join('') + '</ul></details>';
+    }
+    return html;
+  }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('.al-ack') : null;
+    if (!b || !CFG.report) { return; }
+    var row = b.closest('.al-row'), fbox = row.querySelector('.al-form'), ack = b.getAttribute('data-ack');
+    fbox.hidden = false;
+    fbox.innerHTML = '<form class="al-ack-form"><input class="dm-input" name="note" placeholder="' + (ack === 'resolvido' ? 'O que você fez? (opcional)' : 'Observação (opcional)') + '">' +
+      '<button type="submit" class="dm-btn dm-btn-primary dm-btn-sm">' + (ack === 'resolvido' ? 'Marcar como resolvido' : 'Marcar como ciente') + '</button>' +
+      '<button type="button" class="dm-btn dm-btn-light dm-btn-sm al-cancel">Cancelar</button></form>';
+    fbox.querySelector('input').focus();
+    fbox.querySelector('.al-cancel').onclick = function () { fbox.hidden = true; fbox.innerHTML = ''; };
+    fbox.querySelector('form').onsubmit = function (s) {
+      s.preventDefault();
+      var al = CFG.report.alerts[Number(row.getAttribute('data-i'))], key = row.getAttribute('data-key'), btn = fbox.querySelector('button[type=submit]');
+      btn.disabled = true; btn.textContent = 'Salvando…';
+      api('POST', 'alerts/ack', { key: key, ack: ack, title: al.title, body: al.body, client: al.client || 'Geral', note: s.target.elements.note.value, report_date: CFG.report.date })
+        .then(function (res) {
+          ACKS[key] = { ack: ack, at: res.event.at, note: s.target.elements.note.value, id: res.event.id };
+          btn.classList.add('is-ok'); btn.textContent = '✓ Feito';
+          setTimeout(function () { var box = document.getElementById('dmads-alerts'); if (box) { box.innerHTML = alertsHtml(CFG.report); } }, 600);
+        }).catch(function (e) { btn.disabled = false; btn.classList.add('is-err'); btn.textContent = '✗ ' + e.message; });
+    };
+  });
+
   function clientSection(c) {
     var a = (c.totals || {}).current || {}, b = (c.totals || {}).previous || {};
     var ca = cpa(a), cb = cpa(b), st = c.status || {};
@@ -176,9 +333,10 @@
       stat('Cliques', fmt(a.clicks, 0), 'click', S_INF, delta(a.clicks, b.clicks, true)) +
       balanceStat(c) +
       '</div><div class="two">' +
-      '<div class="dm-card"><div class="dm-card-header"><h6 class="dm-card-title">Tendência</h6></div><div class="dm-card-body">' + costChart(c.daily, splitDateOf(c.daily)) + extraChart(c.extra_chart) + '</div></div>' +
+      '<div class="dm-card"><div class="dm-card-header"><h6 class="dm-card-title">Tendência</h6></div><div class="dm-card-body">' + costChart(c.daily, splitDateOf(c.daily), marksFor(c)) + extraChart(c.extra_chart) + '</div></div>' +
       '<div class="dm-card"><div class="dm-card-header"><h6 class="dm-card-title">Sugestões</h6></div><div class="dm-card-body">' + suggestions(c.suggestions, c.name) + '</div></div>' +
       '</div><div class="dm-card"><div class="dm-card-header"><h6 class="dm-card-title">Campanhas nos últimos 7 dias</h6></div><div class="dm-card-body tight">' + campTable(c.campaigns) + '</div></div>' +
+      '<div class="iv-row">' + interventionsCard(c) + configCard(c) + '</div>' +
       '</section>';
   }
 
@@ -221,7 +379,7 @@
       stat('CPA médio', cpa(A) !== null ? brl(cpa(A)) : '—', 'tag', S_INF, delta(cpa(A), cpa(B), false)) +
       stat('Contas com alerta', alertCount.length + ' de ' + clients.length, 'alert', S_DAN, '<div class="dm-stat-delta">' + esc(alertCount.map(function (c) { return c.name.replace(/^(Aquecedores|Assistência) /, ''); }).join(', ')) + '</div>') +
       '</div>' +
-      (alerts ? '<div class="alerts">' + alerts + '</div>' : '') +
+      ((r.alerts || []).length ? '<div class="alerts" id="dmads-alerts">' + alertsHtml(r) + '</div>' : '') +
       (prios ? '<div class="dm-card"><div class="dm-card-header"><h6 class="dm-card-title">Prioridades da semana</h6></div><div class="dm-card-body"><ol class="priorities">' + prios + '</ol></div></div>' : '') +
       '<div class="section-title"><h5>Visão por cliente</h5><span class="muted small">Clique no nome para ver os detalhes</span></div>' +
       '<div class="dm-card"><div class="dm-card-body tight"><div class="table-wrap"><table class="dm-table"><thead><tr><th>Cliente</th><th class="num">Custo 7d</th><th class="num">Conversões</th><th class="num">CPA</th><th class="num">Saldo</th><th class="num">Ritmo</th><th>Situação</th></tr></thead><tbody>' + overview + '</tbody></table></div></div></div>' +
