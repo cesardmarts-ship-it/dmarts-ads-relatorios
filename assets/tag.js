@@ -5,7 +5,7 @@
   w.__dmadsTag = 1;
   var C = __DMADS_CFG__;
   var KEY = 'dmads_src', VKEY = 'dmads_vid', DAYS90 = 90 * 864e5;
-  var AD_KEYS = ['gclid', 'gbraid', 'wbraid', 'gad_source', 'gad_campaignid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
+  var AD_KEYS = ['gclid', 'gbraid', 'wbraid', 'gad_source', 'gad_campaignid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'campaign_name', 'adgroup_name', 'mt', 'net'];
 
   function store(k, v) {
     try { w.localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sem armazenamento */ }

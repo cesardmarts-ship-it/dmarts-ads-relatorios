@@ -127,6 +127,7 @@
       table('Por número', sm.by_number) +
       table('Por origem', sm.by_origin, function (n) { return ORIGIN[n] || n; }) +
       table('Campanha (Google Ads)', sm.by_campaign, null, true) +
+      table('Grupo de anúncios', sm.by_adgroup, null, true) +
       table('Palavra (Google Ads)', sm.by_term, null, true) +
       table('Página do clique', sm.by_page) +
       table('Dispositivo', sm.by_device, function (n) { return { mobile: 'Celular', desktop: 'Computador', tablet: 'Tablet' }[n] || n; }) +

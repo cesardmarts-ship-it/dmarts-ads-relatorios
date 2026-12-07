@@ -16,7 +16,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'DMADS_CLICKS_DB', '1' );
+define( 'DMADS_CLICKS_DB', '2' );
 define( 'DMADS_CLICKS_KEEP_DAYS', 180 ); // a planilha guarda para sempre; o painel só os últimos meses.
 
 function dmads_clicks_table() {
@@ -26,7 +26,7 @@ function dmads_clicks_table() {
 
 /** Colunas na ordem da planilha (a ponte usa esta ordem). */
 function dmads_clicks_sheet_columns() {
-	return array( 'ID', 'Data e hora', 'Site', 'Tipo', 'Destino', 'Rótulo', 'Origem', 'Campanha (UTM)', 'ID da campanha', 'Palavra (UTM)', 'Conteúdo (UTM)', 'Fonte (UTM)', 'Mídia (UTM)', 'gclid', 'gbraid', 'wbraid', 'Página do clique', 'Página de entrada', 'Chegada pelo anúncio', 'Visitante', 'IP (código)', 'Dispositivo' );
+	return array( 'ID', 'Data e hora', 'Site', 'Tipo', 'Destino', 'Rótulo', 'Origem', 'Campanha (UTM)', 'ID da campanha', 'Palavra (UTM)', 'Conteúdo (UTM)', 'Fonte (UTM)', 'Mídia (UTM)', 'gclid', 'gbraid', 'wbraid', 'Página do clique', 'Página de entrada', 'Chegada pelo anúncio', 'Visitante', 'IP (código)', 'Dispositivo', 'Grupo de anúncios', 'Correspondência', 'Rede' );
 }
 
 function dmads_clicks_install() {
@@ -58,6 +58,9 @@ function dmads_clicks_install() {
 		visitor varchar(32) NOT NULL DEFAULT '',
 		ip_hash varchar(16) NOT NULL DEFAULT '',
 		device varchar(10) NOT NULL DEFAULT '',
+		adgroup varchar(150) NOT NULL DEFAULT '',
+		matchtype varchar(12) NOT NULL DEFAULT '',
+		network varchar(12) NOT NULL DEFAULT '',
 		synced tinyint(1) NOT NULL DEFAULT 0,
 		PRIMARY KEY  (id),
 		KEY site_at (site, at),
@@ -85,6 +88,22 @@ add_action( 'init', function () {
 	}
 	update_option( 'dmads_tag_mig', '171', false );
 }, 20 );
+
+// 1.7.2: os dois fixos da Chama Quente.
+add_action( 'init', function () {
+	if ( get_option( 'dmads_tag_mig2' ) === '172' ) {
+		return;
+	}
+	$all = dmads_tag_sites();
+	if ( isset( $all['chamaquente'] ) ) {
+		$labels                  = (array) $all['chamaquente']['labels'];
+		$labels['551155662173'] = 'Fixo comercial';
+		$labels['551150112404'] = 'Fixo 24 h';
+		$all['chamaquente']['labels'] = $labels; // atribuição direta: array_merge renumeraria as chaves numéricas.
+		update_option( 'dmads_tag_sites', $all, false );
+	}
+	update_option( 'dmads_tag_mig2', '172', false );
+}, 21 );
 
 add_action( 'init', function () {
 	if ( get_option( 'dmads_clicks_db' ) !== DMADS_CLICKS_DB ) {
@@ -349,7 +368,17 @@ function dmads_clicks_receive( WP_REST_Request $r ) {
 			$arrived = wp_date( 'Y-m-d H:i:s', $ts );
 		}
 	}
-	$dev = $s( 'dev', 10 );
+	$dev   = $s( 'dev', 10 );
+	$cname = $g( 'campaign_name' );
+	$ucamp = $g( 'utm_campaign' );
+	$cid   = preg_replace( '/\D/', '', $g( 'gad_campaignid', 24 ) );
+	if ( '' === $cid && preg_match( '/^cid_(\d{5,20})$/', $ucamp, $mm ) ) {
+		$cid = $mm[1];
+	}
+	$mts = array( 'b' => 'Ampla', 'p' => 'Frase', 'e' => 'Exata' );
+	$nts = array( 'g' => 'Pesquisa', 's' => 'Parceiros', 'd' => 'Display', 'ytv' => 'YouTube', 'x' => 'Performance Max' );
+	$mt  = $g( 'mt', 5 );
+	$nt  = $g( 'net', 5 );
 	$row = array(
 		'at'           => wp_date( 'Y-m-d H:i:s' ),
 		'site'         => $slug,
@@ -357,8 +386,8 @@ function dmads_clicks_receive( WP_REST_Request $r ) {
 		'target'       => $target,
 		'label'        => $label,
 		'origin'       => $origin_k,
-		'utm_campaign' => $g( 'utm_campaign' ),
-		'campaign_id'  => preg_replace( '/\D/', '', $g( 'gad_campaignid', 24 ) ),
+		'utm_campaign' => '' !== $cname ? $cname : $ucamp,
+		'campaign_id'  => $cid,
 		'utm_term'     => $g( 'utm_term' ),
 		'utm_content'  => $g( 'utm_content' ),
 		'utm_source'   => $g( 'utm_source', 100 ),
@@ -372,6 +401,9 @@ function dmads_clicks_receive( WP_REST_Request $r ) {
 		'visitor'      => preg_replace( '/[^a-z0-9]/', '', strtolower( $s( 'vid', 32 ) ) ),
 		'ip_hash'      => $ip,
 		'device'       => in_array( $dev, array( 'mobile', 'desktop', 'tablet' ), true ) ? $dev : '',
+		'adgroup'      => $g( 'adgroup_name' ),
+		'matchtype'    => isset( $mts[ $mt ] ) ? $mts[ $mt ] : $mt,
+		'network'      => isset( $nts[ $nt ] ) ? $nts[ $nt ] : $nt,
 		'synced'       => 0,
 	);
 	// Mesmo visitante, mesmo botão, em menos de 20 s: conta uma vez só.
@@ -410,7 +442,7 @@ function dmads_clicks_summary( $slug, $days = 30 ) {
 	$t     = dmads_clicks_table();
 	$days  = max( 1, min( 180, (int) $days ) );
 	$since = wp_date( 'Y-m-d 00:00:00', time() - ( $days - 1 ) * DAY_IN_SECONDS );
-	$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT at, type, target, label, origin, utm_campaign, campaign_id, utm_term, page, ip_hash, visitor, device FROM {$t} WHERE site=%s AND at >= %s ORDER BY at ASC", $slug, $since ), ARRAY_A ); // phpcs:ignore WordPress.DB
+	$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT at, type, target, label, origin, utm_campaign, campaign_id, utm_term, adgroup, page, ip_hash, visitor, device FROM {$t} WHERE site=%s AND at >= %s ORDER BY at ASC", $slug, $since ), ARRAY_A ); // phpcs:ignore WordPress.DB
 	$site  = dmads_tag_site( $slug );
 	$out   = array(
 		'site'      => $slug,
@@ -425,6 +457,7 @@ function dmads_clicks_summary( $slug, $days = 30 ) {
 		'by_number' => array(),
 		'by_campaign' => array(),
 		'by_term'   => array(),
+		'by_adgroup' => array(),
 		'by_page'   => array(),
 		'by_device' => array(),
 		'suspicious' => array(),
@@ -471,6 +504,7 @@ function dmads_clicks_summary( $slug, $days = 30 ) {
 		if ( $ads ) {
 			$inc( $out['by_campaign'], $r['campaign_id'] ? $r['campaign_id'] . ( $r['utm_campaign'] ? ' · ' . $r['utm_campaign'] : '' ) : $r['utm_campaign'], true );
 			$inc( $out['by_term'], strtolower( $r['utm_term'] ), true );
+			$inc( $out['by_adgroup'], $r['adgroup'], true );
 		}
 		$inc( $out['by_page'], $r['page'], $ads );
 		$inc( $out['by_device'], $r['device'], $ads );
@@ -502,7 +536,7 @@ function dmads_clicks_summary( $slug, $days = 30 ) {
 		} );
 		return array_slice( $arr, 0, $max );
 	};
-	foreach ( array( 'by_type', 'by_origin', 'by_number', 'by_campaign', 'by_term', 'by_page', 'by_device' ) as $k ) {
+	foreach ( array( 'by_type', 'by_origin', 'by_number', 'by_campaign', 'by_term', 'by_adgroup', 'by_page', 'by_device' ) as $k ) {
 		$out[ $k ] = $sort( $out[ $k ] );
 	}
 	$out['daily'] = array_values( $out['daily'] );
@@ -546,6 +580,7 @@ function dmads_clicks_pending( $limit = 500 ) {
 				(int) $r['id'], $r['at'], $r['site'], isset( $types[ $r['type'] ] ) ? $types[ $r['type'] ] : $r['type'], $r['target'], $r['label'],
 				isset( $names[ $r['origin'] ] ) ? $names[ $r['origin'] ] : $r['origin'], $r['utm_campaign'], $r['campaign_id'], $r['utm_term'], $r['utm_content'],
 				$r['utm_source'], $r['utm_medium'], $r['gclid'], $r['gbraid'], $r['wbraid'], $r['page'], $r['landing'], (string) $r['arrived_at'], $r['visitor'], $r['ip_hash'], $r['device'],
+				$r['adgroup'], $r['matchtype'], $r['network'],
 			),
 		);
 	}
