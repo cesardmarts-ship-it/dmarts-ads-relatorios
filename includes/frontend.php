@@ -69,6 +69,7 @@ function dmads_script_config( $view, $report ) {
 			'balances'     => dmads_balances_view_all(),
 			'alertEmail'   => $bs['email'],
 			'scriptCode'   => dmads_balance_script_code(),
+			'bridgeCode'   => dmads_balance_bridge_code(),
 			'whatsapp'     => dmads_whatsapp_public(),
 			'now'          => wp_date( 'Y-m-d\TH:i' ),
 		);

@@ -69,7 +69,7 @@
   function row(r) {
     var est = r.estimated === null ? '<span class="muted">—</span>' : '<b class="' + (r.status.level === 'danger' ? 'neg' : (r.status.level === 'warning' ? 'warn' : '')) + '">' + brl(r.estimated) + '</b>';
     var detail = r.ref_at ? '<div class="small muted">informado ' + brl(r.ref_balance) + ' em ' + esc(dt(r.ref_at)) + (r.topups_since ? ' · + ' + brl(r.topups_since) + ' recargas' : '') + (r.cost_since_ref ? ' · − ' + brl(r.cost_since_ref) + ' gastos' : '') + '</div>' : '';
-    return '<tr class="bl-row">' +
+    return '<tr class="bl-row" data-cid="' + r.cid + '">' +
       '<td class="dm-strong">' + esc(r.name || '(sem nome)') + '<div class="small muted">' + esc(r.account) + '</div></td>' +
       '<td class="num">' + est + detail + '</td>' +
       '<td class="num">' + brl(r.min) + '</td>' +
@@ -102,9 +102,9 @@
       '<div class="two bl-bottom">' +
       '<div class="dm-card"><div class="dm-card-header"><h6 class="dm-card-title">Script de alerta (o mesmo para todas as contas)</h6></div><div class="dm-card-body">' +
       '<ol class="bl-steps"><li>No Google Ads de cada conta: Ferramentas → Ações em massa → Scripts → <b>+</b>.</li><li>Apague tudo no editor e cole o código abaixo.</li><li>Clique em <b>Autorizar</b> e depois em <b>Executar</b>. A conta aparece na tabela.</li><li>Na lista de scripts, defina a frequência como <b>A cada hora</b>.</li></ol>' +
-      '<textarea class="bl-code" readonly spellcheck="false">' + esc(CFG.scriptCode || '') + '</textarea>' +
-      '<div class="bl-actions"><button type="button" class="dm-btn dm-btn-primary dm-btn-sm bl-copy">Copiar script</button><span class="nav-spacer"></span><button type="button" class="bl-link bl-token">Gerar novo token</button></div>' +
-      '<p class="small muted">O script tem um token que só permite ler a configuração de saldo e enviar o custo medido. Se gerar um token novo, cole o script de novo em todas as contas.</p></div></div>' +
+      '<textarea class="bl-code bl-code-script" readonly spellcheck="false">' + esc(CFG.scriptCode || '') + '</textarea>' +
+      '<div class="bl-actions"><button type="button" class="dm-btn dm-btn-primary dm-btn-sm bl-copy" data-target=".bl-code-script">Copiar script</button><span class="nav-spacer"></span><button type="button" class="bl-link bl-token">Gerar novo token</button></div>' +
+      '<p class="small muted">O script tem um token que só permite ler a configuração de saldo e enviar o custo medido. Se gerar um token novo, cole o script (e a ponte, se usar) de novo.</p></div></div>' +
       '<div class="dm-card"><div class="dm-card-header"><h6 class="dm-card-title">Configurações</h6></div><div class="dm-card-body">' +
       '<form class="bl-form bl-plain" data-form="settings"><label>E-mail que recebe os alertas<input class="dm-input" type="email" name="email" value="' + esc(CFG.alertEmail || '') + '" required></label>' +
       '<div class="bl-actions"><button class="dm-btn dm-btn-primary dm-btn-sm" type="submit">Salvar e-mail</button></div></form>' +
@@ -112,7 +112,13 @@
       waForm() + '<hr class="bl-hr">' +
       '<form class="bl-form bl-plain" data-form="add"><p class="s-title">Adicionar conta manualmente</p><div class="bl-grid"><label>ID da conta<input class="dm-input" name="cid" placeholder="123-456-7890" required></label><label>Nome do cliente<input class="dm-input" name="name" required></label></div>' +
       '<div class="bl-actions"><button class="dm-btn dm-btn-light dm-btn-sm" type="submit">Adicionar</button></div></form>' +
-      '</div></div></div>';
+      '</div></div></div>' +
+      '<div class="dm-card bl-bridge"><div class="dm-card-header"><h6 class="dm-card-title">Contas sem o script de saldo (ponte pela planilha)</h6></div><div class="dm-card-body">' +
+      '<p class="small muted">Para contas em que só o cliente pode autorizar scripts novos. O script de exportação dessas contas grava o custo na aba <b>Saldo_Custos</b> da planilha, e esta ponte, instalada na <b>sua</b> conta Google, lê a aba de hora em hora e conversa com o painel.</p>' +
+      '<ol class="bl-steps"><li>Abra <b>script.google.com</b> com a sua conta e clique em <b>Novo projeto</b>.</li><li>Apague tudo e cole o código abaixo. Em <b>PLANILHAS</b>, troque o texto pelo ID da planilha da conta (o trecho entre /d/ e /edit no endereço).</li><li>Salve, escolha a função <b>instalar</b> no topo e clique em <b>Executar</b>. Autorize com a sua conta.</li></ol>' +
+      '<textarea class="bl-code bl-code-bridge" readonly spellcheck="false">' + esc(CFG.bridgeCode || '') + '</textarea>' +
+      '<div class="bl-actions"><button type="button" class="dm-btn dm-btn-light dm-btn-sm bl-copy" data-target=".bl-code-bridge">Copiar ponte</button></div>' +
+      '</div></div>';
   }
 
   function waForm() {
@@ -141,6 +147,31 @@
     f.querySelector('.bl-wa-test').hidden = true;
   });
 
+  // Retorno visual no próprio botão: ✓ / ✗ por alguns segundos.
+  function flash(btn, ok, label) {
+    if (!btn) { return; }
+    if (!btn.getAttribute('data-label')) { btn.setAttribute('data-label', btn.textContent); }
+    btn.classList.remove('is-ok', 'is-err', 'is-busy');
+    btn.classList.add(ok ? 'is-ok' : 'is-err');
+    btn.textContent = (ok ? '✓ ' : '✗ ') + label;
+    btn.disabled = false;
+    clearTimeout(btn._t);
+    btn._t = setTimeout(function () {
+      if (!btn.isConnected) { return; }
+      btn.classList.remove('is-ok', 'is-err');
+      btn.textContent = btn.getAttribute('data-label');
+    }, 2800);
+  }
+  function busy(btn, label) {
+    if (!btn) { return; }
+    if (!btn.getAttribute('data-label')) { btn.setAttribute('data-label', btn.textContent); }
+    btn.classList.add('is-busy'); btn.disabled = true; btn.textContent = label || 'Salvando…';
+  }
+  function flashRow(cid) {
+    var tr = host.querySelector('.bl-row[data-cid="' + cid + '"]');
+    if (tr) { tr.classList.add('bl-flash'); setTimeout(function () { tr.classList.remove('bl-flash'); }, 2200); }
+  }
+
   function status(msg, err) { var el = host.querySelector('.kb-status'); if (el) { el.textContent = msg || ''; el.className = 'kb-status small ' + (err ? 'neg' : 'muted'); } }
   function fail(e) { status(e.message, true); }
 
@@ -166,21 +197,21 @@
       return;
     }
     if (el.classList.contains('bl-wa-test')) {
-      el.disabled = true; el.textContent = 'Enviando…';
-      U.api('POST', 'whatsapp/test').then(function () { status('Mensagem de teste enviada. Confira no WhatsApp.'); })
-        .catch(fail).then(function () { el.disabled = false; el.textContent = 'Enviar teste'; });
+      busy(el, 'Enviando…');
+      U.api('POST', 'whatsapp/test').then(function () { flash(el, true, 'Enviado'); status('Mensagem de teste enviada. Confira no WhatsApp.'); })
+        .catch(function (e) { flash(el, false, 'Falhou'); fail(e); });
       return;
     }
     if (el.classList.contains('bl-copy')) {
-      var ta = host.querySelector('.bl-code');
-      var done = function () { el.textContent = 'Copiado!'; setTimeout(function () { el.textContent = 'Copiar script'; }, 2000); };
+      var ta = host.querySelector(el.getAttribute('data-target') || '.bl-code');
+      var done = function () { flash(el, true, 'Copiado'); };
       if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(ta.value).then(done, function () { ta.select(); document.execCommand('copy'); done(); }); }
       else { ta.select(); document.execCommand('copy'); done(); }
       return;
     }
     if (el.classList.contains('bl-token')) {
       if (el.getAttribute('data-confirm') !== '1') { el.setAttribute('data-confirm', '1'); el.textContent = 'Confirmar: os scripts atuais param de funcionar'; return; }
-      U.api('POST', 'balance-settings', { regenerate_token: true }).then(function (res) { CFG.scriptCode = res.script; render(); status('Token novo gerado. Cole o script de novo em todas as contas.'); }).catch(fail);
+      U.api('POST', 'balance-settings', { regenerate_token: true }).then(function (res) { CFG.scriptCode = res.script; CFG.bridgeCode = res.bridge; render(); status('Token novo gerado. Cole o script de novo em todas as contas.'); }).catch(fail);
     }
   });
 
@@ -193,21 +224,32 @@
     else if (kind === 'cfg') { req = U.api('POST', 'balances', { cid: cid, name: E.name.value, min: E.min.value, min_days: E.min_days.value, email: E.email.value, enabled: E.enabled.checked }); }
     else if (kind === 'add') { req = U.api('POST', 'balances', { cid: E.cid.value, name: E.name.value }); }
     else if (kind === 'wa') {
+      var wb = f.querySelector('button[type=submit]'); busy(wb);
       U.api('POST', 'whatsapp', { mode: E.mode.value, url: E.url.value, instance: E.instance.value, key: E.key.value, webhook: E.webhook.value, number: E.number.value })
-        .then(function (w) { CFG.whatsapp = w; render(); status(w.mode === 'off' ? 'WhatsApp desligado.' : 'WhatsApp salvo. Use "Enviar teste" para conferir.'); }).catch(fail);
+        .then(function (w) {
+          CFG.whatsapp = w; E.key.value = ''; if (w.has_key) { E.key.placeholder = 'salva — deixe em branco para manter'; }
+          f.querySelector('.bl-wa-test').hidden = w.mode === 'off';
+          flash(wb, true, w.mode === 'off' ? 'Desligado' : 'Salvo');
+          status(w.mode === 'off' ? 'WhatsApp desligado.' : 'WhatsApp salvo. Use "Enviar teste" para conferir.');
+        }).catch(function (e) { flash(wb, false, 'Não salvou'); fail(e); });
       return;
     }
     else if (kind === 'settings') {
-      U.api('POST', 'balance-settings', { email: E.email.value }).then(function (res) { CFG.alertEmail = res.email; status('E-mail de alerta salvo.'); }).catch(fail);
+      var sb = f.querySelector('button[type=submit]'); busy(sb);
+      U.api('POST', 'balance-settings', { email: E.email.value }).then(function (res) { CFG.alertEmail = res.email; flash(sb, true, 'Salvo'); status('E-mail de alerta salvo.'); })
+        .catch(function (e) { flash(sb, false, 'Não salvou'); fail(e); });
       return;
     }
-    var btn = f.querySelector('button[type=submit]'); if (btn) { btn.disabled = true; }
+    var btn = f.querySelector('button[type=submit]'); busy(btn);
     req.then(function (v) {
       put(v);
       if (kind === 'topup') { open = { cid: v.cid, panel: 'topup' }; } else { open = { cid: null, panel: null }; }
       render();
+      flashRow(v.cid);
+      if (kind === 'topup') { flash(host.querySelector('form[data-form=topup] button[type=submit]'), true, 'Registrada'); }
+      if (kind === 'add') { flash(host.querySelector('form[data-form=add] button[type=submit]'), true, 'Adicionada'); }
       status({ ref: 'Saldo salvo.', topup: 'Recarga registrada.', cfg: 'Configuração salva.', add: 'Conta adicionada.' }[kind]);
-    }).catch(function (e) { if (btn) { btn.disabled = false; } fail(e); });
+    }).catch(function (e) { flash(btn, false, 'Não salvou'); fail(e); });
   });
 
   render();

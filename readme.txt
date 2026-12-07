@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.3
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.3.1
 License: GPLv2 or later
 
 Painel de relatórios diários de Google Ads, com o tema DM Arts.
@@ -48,6 +48,10 @@ Ative "Ativar atualizações automáticas" em Plugins para instalar sozinho, ou 
 "dmarts-ads/update-plugin" para instalar na hora. A origem é fixa no código.
 
 == Changelog ==
+= 1.3.1 =
+* Botões da tela Saldos mostram o resultado no próprio botão (✓ Salvo, ✓ Enviado, ✗ Falhou) e a linha alterada pisca em verde.
+* Ponte do alerta de saldo (Google Apps Script) para contas em que o script de saldo não pode ser autorizado: lê a aba Saldo_Custos da planilha de exportação.
+
 = 1.3.0 =
 * Nova tela Saldos: saldo estimado por conta (saldo informado + recargas − custo), mínimo de operação por cliente, alerta por dias restantes, registro de recargas.
 * Script único "Alerta de saldo" para todas as contas (de hora em hora), gerado na própria tela com o token.

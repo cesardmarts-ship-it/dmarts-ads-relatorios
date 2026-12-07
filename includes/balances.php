@@ -550,6 +550,17 @@ function dmads_balance_script_code() {
 	);
 }
 
+/** Ponte em Google Apps Script para contas sem o script de saldo (lê a aba Saldo_Custos da planilha). */
+function dmads_balance_bridge_code() {
+	$s    = dmads_balance_settings();
+	$code = file_get_contents( __DIR__ . '/../assets/ponte-saldo.js' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+	return str_replace(
+		array( '__DMADS_ENDPOINT__', '__DMADS_TOKEN__' ),
+		array( esc_url_raw( rest_url( 'dmarts-ads/v1/balance/' ) ), $s['token'] ),
+		(string) $code
+	);
+}
+
 /* ---------------------------------------------------------------------
  * API REST
  * ------------------------------------------------------------------ */
@@ -659,6 +670,7 @@ add_action( 'rest_api_init', function () {
 			return rest_ensure_response( array(
 				'email'  => $s['email'],
 				'script' => dmads_balance_script_code(),
+				'bridge' => dmads_balance_bridge_code(),
 			) );
 		},
 	) );
