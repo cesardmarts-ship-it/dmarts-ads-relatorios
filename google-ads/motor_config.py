@@ -15,8 +15,8 @@ CAMP_COLS = [
     'ROAS desejado = primeiro(campaign.maximize_conversion_value.target_roas, campaign.target_roas.target_roas)',
     "CPC máximo = dinheiro(campaign.target_spend.cpc_bid_ceiling_micros, '')",
     'Orçamento diário = dinheiro(campaign_budget.amount_micros)', 'Orçamento compartilhado = simnao(campaign_budget.explicitly_shared)',
-    'Rede de Pesquisa = simnao(campaign.network_settings.target_search_network)',
-    'Parceiros de pesquisa = simnao(campaign.network_settings.target_partner_search_network)',
+    'Rede de Pesquisa = simnao(campaign.network_settings.target_google_search)',
+    'Parceiros de pesquisa = simnao(campaign.network_settings.target_search_network)',
     'Rede de Display = simnao(campaign.network_settings.target_content_network)',
     'Segmentação de local = campaign.geo_target_type_setting.positive_geo_target_type',
     'Exclusão de local = campaign.geo_target_type_setting.negative_geo_target_type',
@@ -24,7 +24,7 @@ CAMP_COLS = [
 CAMP_BASE = ("campaign.id, campaign.name, campaign.status, campaign.primary_status, campaign.primary_status_reasons, "
              "campaign.serving_status, campaign.advertising_channel_type, campaign.bidding_strategy_type, "
              "campaign_budget.amount_micros, campaign_budget.explicitly_shared, "
-             "campaign.network_settings.target_search_network, campaign.network_settings.target_partner_search_network, "
+             "campaign.network_settings.target_google_search, campaign.network_settings.target_search_network, "
              "campaign.network_settings.target_content_network, campaign.geo_target_type_setting.positive_geo_target_type, "
              "campaign.geo_target_type_setting.negative_geo_target_type")
 row('Config_Campanhas',
@@ -152,7 +152,7 @@ row('Alteracoes_14d',
      'Recurso alterado = change_event.change_resource_name'], opts='texto=Data e hora')
 
 AJ = [['Chave', 'Valor', 'Para que serve'],
-      ['versao', '1', 'Aumente ao mudar as consultas: cada conta refaz a exportação completa na próxima hora.'],
+      ['versao', '2', 'Aumente ao mudar as consultas: cada conta refaz a exportação completa na próxima hora.'],
       ['forcar_completa', '', 'Data e hora (AAAA-MM-DDTHH:MM:SS-03:00): pede uma exportação completa a todas as contas na próxima execução.'],
       ['horas_entre_completas', 20, 'Intervalo mínimo entre exportações completas.'],
       ['janela_madrugada', '4 a 6', 'Horário (das X às Y horas) da exportação completa diária.']]
