@@ -1,0 +1,180 @@
+<?php
+/**
+ * Painel em tela cheia fora do wp-admin: /dmarts (só administradores).
+ *
+ * @package dmarts-ads
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+add_action( 'init', function () {
+	add_rewrite_rule( '^dmarts/?$', 'index.php?dmads_app=1', 'top' );
+} );
+
+// Regrava as regras de URL quando o plugin é instalado ou atualizado (a atualização automática não dispara a ativação).
+add_action( 'init', function () {
+	if ( get_option( 'dmads_rewrite_ver' ) !== DMADS_VERSION ) {
+		flush_rewrite_rules( false );
+		update_option( 'dmads_rewrite_ver', DMADS_VERSION, false );
+	}
+}, 99 );
+
+add_filter( 'query_vars', function ( $vars ) {
+	$vars[] = 'dmads_app';
+	return $vars;
+} );
+
+/** URL do painel (funciona também com links permanentes no modo "simples"). */
+function dmads_app_url( $args = array() ) {
+	$base = get_option( 'permalink_structure' ) ? home_url( '/dmarts/' ) : add_query_arg( 'dmads_app', '1', home_url( '/' ) );
+	return $args ? add_query_arg( $args, $base ) : $base;
+}
+
+function dmads_current_view() {
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- só navegação.
+	$v = isset( $_GET['tela'] ) ? sanitize_key( wp_unslash( $_GET['tela'] ) ) : 'relatorios';
+	return in_array( $v, array( 'relatorios', 'kanban' ), true ) ? $v : 'relatorios';
+}
+
+/** Nomes de clientes conhecidos: do relatório mais recente e dos cartões existentes. */
+function dmads_known_clients() {
+	$names  = array();
+	$latest = dmads_get_report( '' );
+	if ( $latest && ! empty( $latest['clients'] ) ) {
+		foreach ( $latest['clients'] as $c ) {
+			if ( ! empty( $c['name'] ) ) {
+				$names[] = (string) $c['name'];
+			}
+		}
+	}
+	foreach ( dmads_list_tasks() as $t ) {
+		if ( '' !== $t['client'] ) {
+			$names[] = $t['client'];
+		}
+	}
+	$names = array_values( array_unique( $names ) );
+	sort( $names );
+	return $names;
+}
+
+/** Dados que os scripts recebem (relatório, cartões, endereço da API e nonce). */
+function dmads_script_config( $view, $report ) {
+	$tasks = dmads_list_tasks();
+	return array(
+		'view'     => $view,
+		'report'   => $report,
+		'restUrl'  => esc_url_raw( rest_url( 'dmarts-ads/v1/' ) ),
+		'nonce'    => wp_create_nonce( 'wp_rest' ),
+		'taskKeys' => array_values( array_filter( wp_list_pluck( $tasks, 'key' ) ) ),
+		'tasks'    => 'kanban' === $view ? $tasks : array(),
+		'columns'  => dmads_task_columns(),
+		'clients'  => dmads_known_clients(),
+	);
+}
+
+function dmads_json_for_script( $data ) {
+	return wp_json_encode( $data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE );
+}
+
+add_action( 'template_redirect', function () {
+	if ( ! get_query_var( 'dmads_app' ) ) {
+		return;
+	}
+	if ( ! is_user_logged_in() ) {
+		auth_redirect(); // Vai para o login e volta para cá. Encerra a requisição.
+	}
+	if ( ! current_user_can( DMADS_CAP ) ) {
+		wp_die( esc_html__( 'Este painel é só para administradores.', 'dmarts-ads' ), esc_html__( 'Acesso negado', 'dmarts-ads' ), array( 'response' => 403 ) );
+	}
+	nocache_headers();
+	header( 'X-Robots-Tag: noindex, nofollow', true );
+	header( 'X-Frame-Options: SAMEORIGIN', true );
+	dmads_render_app();
+	exit;
+} );
+
+function dmads_render_app() {
+	$view     = dmads_current_view();
+	$list     = dmads_list_reports();
+	$selected = dmads_selected_date();
+	$report   = 'relatorios' === $view ? dmads_get_report( $selected ) : null;
+	$current  = $report ? (string) $report['date'] : '';
+	$cfg      = dmads_script_config( $view, $report );
+	$user     = wp_get_current_user();
+	$ver      = DMADS_VERSION;
+	$titles   = array(
+		'relatorios' => 'Relatórios',
+		'kanban'     => 'Kanban de otimizações',
+	);
+	?><!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title><?php echo esc_html( $titles[ $view ] . ' · DM Arts Ads' ); ?></title>
+<link rel="icon" href="<?php echo esc_url( DMADS_URL . 'assets/logo-dmarts.png' ); ?>">
+<link rel="stylesheet" href="<?php echo esc_url( DMADS_URL . 'assets/dmarts-theme.css?ver=' . $ver ); ?>">
+<link rel="stylesheet" href="<?php echo esc_url( DMADS_URL . 'assets/app.css?ver=' . $ver ); ?>">
+</head>
+<body class="dmads-app-body">
+<div class="dmads-root dmads-app" data-theme="light">
+	<header class="appbar">
+		<div class="appbar-in">
+			<a class="brand" href="<?php echo esc_url( dmads_app_url() ); ?>" aria-label="Início do painel">
+				<span class="logo-plate"><img src="<?php echo esc_url( DMADS_URL . 'assets/logo-dmarts.png' ); ?>" alt="DM Arts" height="34"></span>
+				<span class="brand-text">Ads</span>
+			</a>
+			<button class="nav-toggle" type="button" aria-expanded="false" aria-controls="dmads-nav" aria-label="Abrir menu">
+				<svg class="dm-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+			</button>
+			<nav class="appnav" id="dmads-nav">
+				<a class="navlink<?php echo 'relatorios' === $view ? ' active' : ''; ?>" href="<?php echo esc_url( dmads_app_url() ); ?>"<?php echo 'relatorios' === $view ? ' aria-current="page"' : ''; ?>>
+					<svg class="dm-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg> Relatórios</a>
+				<a class="navlink<?php echo 'kanban' === $view ? ' active' : ''; ?>" href="<?php echo esc_url( dmads_app_url( array( 'tela' => 'kanban' ) ) ); ?>"<?php echo 'kanban' === $view ? ' aria-current="page"' : ''; ?>>
+					<svg class="dm-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="10" rx="1.5"/><rect x="17" y="4" width="4" height="13" rx="1.5"/></svg> Kanban</a>
+				<span class="nav-spacer"></span>
+				<?php if ( 'relatorios' === $view && $list ) : ?>
+					<form method="get" action="<?php echo esc_url( dmads_app_url() ); ?>" class="nav-form">
+						<?php if ( ! get_option( 'permalink_structure' ) ) : ?><input type="hidden" name="dmads_app" value="1"><?php endif; ?>
+						<label class="screen-reader-text" for="dmads-date">Data do relatório</label>
+						<select id="dmads-date" name="data" onchange="this.form.submit()">
+							<?php foreach ( $list as $item ) : ?>
+								<option value="<?php echo esc_attr( $item['date'] ); ?>" <?php selected( $item['date'], $current ); ?>><?php echo esc_html( dmads_fmt_date( $item['date'] ) ); ?></option>
+							<?php endforeach; ?>
+						</select>
+					</form>
+				<?php endif; ?>
+				<button class="navbtn" id="dmads-theme" type="button">Tema escuro</button>
+				<a class="navbtn" href="<?php echo esc_url( admin_url( 'admin.php?page=dmads' ) ); ?>" title="Abrir no wp-admin">wp-admin</a>
+				<span class="nav-user" title="<?php echo esc_attr( $user->user_email ); ?>"><?php echo esc_html( $user->display_name ); ?></span>
+				<a class="navbtn navbtn-out" href="<?php echo esc_url( wp_logout_url( dmads_app_url() ) ); ?>">Sair</a>
+			</nav>
+		</div>
+	</header>
+
+	<main class="wrap app-main">
+		<?php if ( 'kanban' === $view ) : ?>
+			<div id="dmads-kanban"></div>
+		<?php elseif ( $report ) : ?>
+			<?php if ( ! empty( $report['period']['current'] ) ) : ?>
+				<p class="period muted small">Período: <?php echo esc_html( $report['period']['current'] ); ?> · comparado com <?php echo esc_html( isset( $report['period']['previous'] ) ? $report['period']['previous'] : '' ); ?></p>
+			<?php endif; ?>
+			<div id="dmads-app"></div>
+		<?php else : ?>
+			<div id="dmads-app" class="empty"><h4>Nenhum relatório ainda</h4><p>Os relatórios aparecem aqui quando o agente enviar o primeiro.</p></div>
+		<?php endif; ?>
+		<footer class="app-foot"><span>DM Arts · Relatórios Google Ads v<?php echo esc_html( $ver ); ?></span></footer>
+	</main>
+</div>
+<script>window.DMADS = <?php echo dmads_json_for_script( $cfg ); // phpcs:ignore WordPress.Security.EscapeOutput -- JSON com HEX_TAG/AMP/APOS/QUOT. ?>;</script>
+<script src="<?php echo esc_url( DMADS_URL . 'assets/app.js?ver=' . $ver ); ?>"></script>
+<?php if ( 'kanban' === $view ) : ?>
+<script src="<?php echo esc_url( DMADS_URL . 'assets/kanban.js?ver=' . $ver ); ?>"></script>
+<?php endif; ?>
+</body>
+</html>
+	<?php
+}

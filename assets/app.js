@@ -4,7 +4,6 @@
 
   var CFG = window.DMADS || {};
   var root = document.getElementById('dmads-app');
-  if (!root) { return; }
 
   // ---------- utilidades ----------
   function esc(s) {
@@ -106,10 +105,25 @@
     }).join('');
     return '<div class="table-wrap"><table class="dm-table"><thead><tr><th>Campanha</th><th class="num">Custo 7d</th><th class="num">Cliques</th><th class="num">CTR</th><th class="num">Conv.</th><th class="num">CPA</th><th class="num">Semana anterior</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
   }
-  function suggestions(items) {
+  // Chave igual à dmads_task_key() do PHP: cliente|título, minúsculo e sem espaços repetidos.
+  function taskKey(client, title) {
+    function n(x) { return String(x || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+    return n(client) + '|' + n(title);
+  }
+  var KEYS = {};
+  (CFG.taskKeys || []).forEach(function (k) { KEYS[k] = true; });
+  var REPORT_DATE = (CFG.report && CFG.report.date) || '';
+
+  function suggestions(items, client) {
     return '<ol class="sugg">' + (items || []).map(function (s) {
       var key = String(s.priority || '').toLowerCase();
-      return '<li><span class="dm-badge ' + (PRIO_BADGE[key] || 'dm-badge-light') + ' prio">Prioridade ' + esc(s.priority) + '</span><div><p class="s-title">' + esc(s.title) + '</p><p class="s-body">' + esc(s.body) + '</p></div></li>';
+      var btn = '';
+      if (CFG.restUrl) {
+        btn = KEYS[taskKey(client, s.title)]
+          ? '<span class="kb-added">✓ No Kanban</span>'
+          : '<button type="button" class="kb-add" data-client="' + esc(client) + '" data-title="' + esc(s.title) + '" data-body="' + esc(s.body) + '" data-priority="' + esc(s.priority) + '">+ Kanban</button>';
+      }
+      return '<li><span class="dm-badge ' + (PRIO_BADGE[key] || 'dm-badge-light') + ' prio">Prioridade ' + esc(s.priority) + '</span><div><p class="s-title">' + esc(s.title) + '</p><p class="s-body">' + esc(s.body) + '</p>' + btn + '</div></li>';
     }).join('') + '</ol>';
   }
   function splitDateOf(daily) { // início dos últimos 7 dias
@@ -130,7 +144,7 @@
       stat('Cliques', fmt(a.clicks, 0), 'click', S_INF, delta(a.clicks, b.clicks, true)) +
       '</div><div class="two">' +
       '<div class="dm-card"><div class="dm-card-header"><h6 class="dm-card-title">Tendência</h6></div><div class="dm-card-body">' + costChart(c.daily, splitDateOf(c.daily)) + extraChart(c.extra_chart) + '</div></div>' +
-      '<div class="dm-card"><div class="dm-card-header"><h6 class="dm-card-title">Sugestões</h6></div><div class="dm-card-body">' + suggestions(c.suggestions) + '</div></div>' +
+      '<div class="dm-card"><div class="dm-card-header"><h6 class="dm-card-title">Sugestões</h6></div><div class="dm-card-body">' + suggestions(c.suggestions, c.name) + '</div></div>' +
       '</div><div class="dm-card"><div class="dm-card-header"><h6 class="dm-card-title">Campanhas nos últimos 7 dias</h6></div><div class="dm-card-body tight">' + campTable(c.campaigns) + '</div></div>' +
       '</section>';
   }
@@ -178,7 +192,7 @@
       '<div class="dm-card"><div class="dm-card-body tight"><div class="table-wrap"><table class="dm-table"><thead><tr><th>Cliente</th><th class="num">Custo 7d</th><th class="num">Conversões</th><th class="num">CPA</th><th>Situação</th></tr></thead><tbody>' + overview + '</tbody></table></div></div></div>' +
       clients.map(clientSection).join('') +
       '<footer><span>' + esc(r.source || '') + '</span><span>DM Arts · relatório de ' + esc(ddmm(r.date)) + '/' + esc(String(r.date).slice(0, 4)) + '</span></footer>';
-    root.innerHTML = html;
+    if (root) { root.innerHTML = html; }
   }
 
   // ---------- tema claro/escuro ----------
@@ -194,6 +208,52 @@
   try { saved = window.localStorage.getItem('dmads-theme'); } catch (e) { saved = null; }
   setTheme(saved || 'light');
   if (tt) { tt.addEventListener('click', function () { setTheme(shell.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'); }); }
+
+  // ---------- API do painel ----------
+  function api(method, path, body) {
+    return fetch(CFG.restUrl + path, {
+      method: method,
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': CFG.nonce },
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) { throw new Error((j && j.message) || ('Erro ' + r.status)); }
+        return j;
+      });
+    });
+  }
+  window.DMADS_UTIL = { esc: esc, api: api, taskKey: taskKey, fmt: fmt, ddmm: ddmm };
+
+  // Botão "+ Kanban" nas sugestões
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('.kb-add') : null;
+    if (!b) { return; }
+    b.disabled = true; b.textContent = 'Enviando…';
+    var prio = String(b.getAttribute('data-priority') || '').toLowerCase();
+    if (prio === 'media') { prio = 'média'; }
+    api('POST', 'tasks', {
+      client: b.getAttribute('data-client'), title: b.getAttribute('data-title'),
+      description: b.getAttribute('data-body'), priority: prio,
+      source_date: REPORT_DATE, origin: 'relatorio', status: 'todo'
+    }).then(function () {
+      var s = document.createElement('span'); s.className = 'kb-added'; s.textContent = '✓ No Kanban';
+      b.parentNode.replaceChild(s, b);
+    }).catch(function (e) {
+      b.disabled = false; b.textContent = '+ Kanban'; b.title = e.message;
+      b.classList.add('kb-err');
+    });
+  });
+
+  // Menu do celular
+  var toggle = document.querySelector('.nav-toggle');
+  var nav = document.getElementById('dmads-nav');
+  if (toggle && nav) {
+    toggle.addEventListener('click', function () {
+      var open = nav.classList.toggle('open');
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+  }
 
   if (CFG.report) { render(CFG.report); }
 }());

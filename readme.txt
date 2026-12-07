@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.3
 Requires PHP: 7.4
-Stable tag: 1.1.1
+Stable tag: 1.2.0
 License: GPLv2 or later
 
 Painel de relatórios diários de Google Ads, com o tema DM Arts.
@@ -48,6 +48,13 @@ Ative "Ativar atualizações automáticas" em Plugins para instalar sozinho, ou 
 "dmarts-ads/update-plugin" para instalar na hora. A origem é fixa no código.
 
 == Changelog ==
+= 1.2.0 =
+* Painel em tela cheia em /dmarts, só para administradores (quem não estiver logado vai para o login).
+* Menu fixo no topo com o logo da DM Arts, Relatórios, Kanban, data, tema e Sair; menu recolhível no celular.
+* Kanban de otimizações: A fazer, Em andamento, Aguardando cliente, Feito. Arrastar e soltar, filtro por cliente, novo cartão, mover pelo celular, excluir.
+* Botão "+ Kanban" em cada sugestão do relatório.
+* API REST /tasks e abilities dmarts-ads/add-tasks e dmarts-ads/list-tasks para o agente.
+
 = 1.1.1 =
 * As abilities de versão e de atualização passam a declarar parâmetros de entrada, para aparecerem em servidores MCP que exigem schema.
 

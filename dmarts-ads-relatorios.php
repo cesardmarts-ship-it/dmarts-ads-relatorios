@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       DM Arts — Relatórios Google Ads
  * Description:       Painel de relatórios diários de Google Ads dos clientes, com o tema DM Arts. Recebe os relatórios do agente do Claude pela API REST ou pelo MCP (Abilities API).
- * Version:           1.1.1
+ * Version:           1.2.0
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            DM Arts
@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'DMADS_VERSION', '1.1.1' );
+define( 'DMADS_VERSION', '1.2.0' );
 define( 'DMADS_FILE', __FILE__ );
 define( 'DMADS_URL', plugin_dir_url( __FILE__ ) );
 define( 'DMADS_CAP', 'manage_options' );
@@ -481,11 +481,7 @@ add_action( 'admin_enqueue_scripts', function ( $hook ) {
 	wp_enqueue_style( 'dmads-app', DMADS_URL . 'assets/app.css', array( 'dmads-theme' ), DMADS_VERSION );
 	wp_enqueue_script( 'dmads-app', DMADS_URL . 'assets/app.js', array(), DMADS_VERSION, true );
 	$report = dmads_get_report( dmads_selected_date() );
-	wp_add_inline_script(
-		'dmads-app',
-		'window.DMADS = ' . wp_json_encode( array( 'report' => $report ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE ) . ';',
-		'before'
-	);
+	wp_add_inline_script( 'dmads-app', 'window.DMADS = ' . dmads_json_for_script( dmads_script_config( 'relatorios', $report ) ) . ';', 'before' );
 } );
 
 function dmads_fmt_date( $iso ) {
@@ -522,6 +518,7 @@ function dmads_render_page() {
 						</select>
 					</form>
 				<?php endif; ?>
+				<a class="theme-btn" href="<?php echo esc_url( dmads_app_url() ); ?>" style="text-decoration:none">Abrir em tela cheia</a>
 				<button class="theme-btn" id="dmads-theme" type="button">Tema escuro</button>
 			</div>
 		</div></header>
@@ -584,4 +581,15 @@ add_action( 'admin_post_dmads_import', function () {
 	}
 	wp_safe_redirect( add_query_arg( array_map( 'rawurlencode', $args ), admin_url( 'admin.php' ) ) );
 	exit;
+} );
+
+/* -------------------------------------------------------------------------
+ * Kanban e painel em tela cheia
+ * ---------------------------------------------------------------------- */
+
+require_once __DIR__ . '/includes/tasks.php';
+require_once __DIR__ . '/includes/frontend.php';
+
+register_activation_hook( __FILE__, function () {
+	delete_option( 'dmads_rewrite_ver' ); // força a regravação das URLs no próximo carregamento.
 } );
