@@ -85,10 +85,24 @@
     return null;
   }
 
+  // Botões que abrem o WhatsApp por JavaScript (ex.: href="javascript:void(0)" + onclick="clicarWhatsApp...()").
+  function jsWhats(el) {
+    var t = (el.getAttribute('onclick') || '') + ' ' + (el.id || '') + ' ' + (typeof el.className === 'string' ? el.className : '');
+    if (!/whats|wpp|zap/i.test(t)) { return null; }
+    var cfgNum = '';
+    try { cfgNum = (w.WHATSAPP_CONFIG && (w.WHATSAPP_CONFIG.numero || w.WHATSAPP_CONFIG.number || w.WHATSAPP_CONFIG.phone)) || ''; } catch (e) { cfgNum = ''; }
+    var own = el.getAttribute('data-numero') || el.getAttribute('data-phone') || '';
+    return ['whatsapp', digits(own || cfgNum)];
+  }
+
   d.addEventListener('click', function (ev) {
-    var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
-    if (!a) { return; }
-    var c = classify(a);
+    if (!ev.target || !ev.target.closest) { return; }
+    var a = ev.target.closest('a[href]');
+    var c = a ? classify(a) : null;
+    if (!c) {
+      var el = ev.target.closest('[onclick], a[href^="javascript"], [id*=whats i], [class*=whats i]');
+      c = el ? jsWhats(el) : null;
+    }
     if (c) { send(c[0], c[1]); }
   }, true);
 
