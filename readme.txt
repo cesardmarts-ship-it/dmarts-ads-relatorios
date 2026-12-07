@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.3
 Requires PHP: 7.4
-Stable tag: 1.7.0
+Stable tag: 1.7.1
 License: GPLv2 or later
 
 Painel de relatórios diários de Google Ads, com o tema DM Arts.
@@ -48,6 +48,9 @@ Ative "Ativar atualizações automáticas" em Plugins para instalar sozinho, ou 
 "dmarts-ads/update-plugin" para instalar na hora. A origem é fixa no código.
 
 == Changelog ==
+
+= 1.7.1 =
+* Nomes dos números de WhatsApp e telefone da Chama Quente (Nora, Alexandre, fixo).
 
 = 1.7.0 =
 * Tag de rastreamento dos sites (uma linha no cabeçalho): guarda a origem do visitante (gclid, UTMs, campanha) e registra cliques em WhatsApp, telefone, e-mail e formulário. Pode transformar números escritos como texto em links.

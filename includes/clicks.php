@@ -68,6 +68,24 @@ function dmads_clicks_install() {
 	update_option( 'dmads_clicks_db', DMADS_CLICKS_DB, false );
 }
 
+// 1.7.1: nomes dos números da Chama Quente informados pelo César (só se ainda não houver nomes).
+add_action( 'init', function () {
+	if ( get_option( 'dmads_tag_mig' ) === '171' ) {
+		return;
+	}
+	$all = dmads_tag_sites();
+	if ( isset( $all['chamaquente'] ) && empty( $all['chamaquente']['labels'] ) ) {
+		$all['chamaquente']['labels'] = array(
+			'5511957296864' => 'Nora (principal)',
+			'5511980385654' => 'Alexandre (24 h)',
+			'5511994085209' => 'Alexandre',
+			'551150112404'  => 'Fixo central',
+		);
+		update_option( 'dmads_tag_sites', $all, false );
+	}
+	update_option( 'dmads_tag_mig', '171', false );
+}, 20 );
+
 add_action( 'init', function () {
 	if ( get_option( 'dmads_clicks_db' ) !== DMADS_CLICKS_DB ) {
 		dmads_clicks_install();
