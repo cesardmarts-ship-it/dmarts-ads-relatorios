@@ -332,3 +332,6 @@ body.dmads-app-body {margin:0;background:#fffdfd}
 .dmads-root .ap-code {font-size:12px;background:var(--surface-raised);padding:1px 6px;border-radius:4px}
 .dmads-root .ap-sum {margin:4px 0 2px;font-size:13px;color:var(--ink-heading)}
 .dmads-root .ap-how {margin:0;font-size:12px;color:var(--ink-muted)}
+.dmads-root .ap-box.ap-aplicada {border-style:solid;border-color:var(--success-text);background:var(--success-subtle)}
+.dmads-root .ap-box.ap-aplicada .ap-tag {color:var(--success-text)}
+.dmads-root .ap-box.ap-descartada, .dmads-root .ap-box.ap-falhou {border-style:solid;border-color:var(--line);background:var(--surface-sunken)}

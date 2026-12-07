@@ -163,9 +163,12 @@
           ? '<span class="kb-added">✓ No Kanban</span>'
           : '<button type="button" class="kb-add" data-client="' + esc(client) + '" data-title="' + esc(s.title) + '" data-body="' + esc(s.body) + '" data-priority="' + esc(s.priority) + '">+ Kanban</button>';
       }
-      var ap = s.apply && s.apply.code ? '<div class="ap-box"><span class="ap-tag">⚡ Pronta para aplicar</span> <code class="ap-code">' + esc(s.apply.code) + '</code>' +
+      var apst = s.apply && s.apply.code ? (CFG.applied || {})[String(s.apply.code).toUpperCase()] : null;
+      var ap = s.apply && s.apply.code ? '<div class="ap-box' + (apst ? ' ap-' + esc(apst.status) : '') + '"><span class="ap-tag">' +
+        (apst ? (apst.status === 'aplicada' ? '✓ Aplicada em ' + esc(String(apst.at).slice(8, 10) + '/' + String(apst.at).slice(5, 7)) : (apst.status === 'descartada' ? 'Descartada' : '✗ Falhou')) : '⚡ Pronta para aplicar') +
+        '</span> <code class="ap-code">' + esc(s.apply.code) + '</code>' +
         (s.apply.summary ? '<p class="ap-sum">' + esc(s.apply.summary) + '</p>' : '') +
-        '<p class="ap-how">Para aplicar, diga no chat do Claude: <b>"aplica a ' + esc(s.apply.code) + '"</b></p></div>' : '';
+        (apst ? (apst.result ? '<p class="ap-how">' + esc(apst.result) + '</p>' : '') : '<p class="ap-how">Para aplicar, diga no chat do Claude: <b>"aplica a ' + esc(s.apply.code) + '"</b></p>') + '</div>' : '';
       return '<li><span class="dm-badge ' + (PRIO_BADGE[key] || 'dm-badge-light') + ' prio">Prioridade ' + esc(s.priority) + '</span><div><p class="s-title">' + esc(s.title) + '</p><p class="s-body">' + esc(s.body) + '</p>' + ap + btn + '</div></li>';
     }).join('') + '</ol>';
   }

@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.3
 Requires PHP: 7.4
-Stable tag: 1.6.1
+Stable tag: 1.6.2
 License: GPLv2 or later
 
 Painel de relatórios diários de Google Ads, com o tema DM Arts.
@@ -48,6 +48,10 @@ Ative "Ativar atualizações automáticas" em Plugins para instalar sozinho, ou 
 "dmarts-ads/update-plugin" para instalar na hora. A origem é fixa no código.
 
 == Changelog ==
+
+= 1.6.2 =
+* Abilities list-ready-actions, get-ready-action e mark-action: protocolo para aplicar pelo chat as alterações prontas (simulação, confirmação, registro no histórico).
+* O relatório mostra se cada alteração pronta foi aplicada, descartada ou falhou.
 
 = 1.6.1 =
 * Sugestões podem trazer uma alteração pronta para aplicar (contas conectadas à GIO), com código para pedir a aplicação no chat do Claude.

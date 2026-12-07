@@ -136,6 +136,7 @@ function dmads_script_config( $view, $report ) {
 			}
 		}
 		$extra['snapshots'] = (object) $snaps;
+		$extra['applied']   = (object) dmads_action_status_all();
 		$extra['alertKeys'] = array();
 		if ( $report && ! empty( $report['alerts'] ) ) {
 			foreach ( (array) $report['alerts'] as $al ) {
