@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.3
 Requires PHP: 7.4
-Stable tag: 1.7.4
+Stable tag: 1.7.5
 License: GPLv2 or later
 
 Painel de relatórios diários de Google Ads, com o tema DM Arts.
@@ -48,6 +48,9 @@ Ative "Ativar atualizações automáticas" em Plugins para instalar sozinho, ou 
 "dmarts-ads/update-plugin" para instalar na hora. A origem é fixa no código.
 
 == Changelog ==
+
+= 1.7.5 =
+* Ability delete-test-clicks: apaga do painel os cliques de teste (número falso 5511000000000).
 
 = 1.7.4 =
 * A tela Cliques mostra quando a ponte das planilhas rodou pela última vez, mesmo sem cliques novos.

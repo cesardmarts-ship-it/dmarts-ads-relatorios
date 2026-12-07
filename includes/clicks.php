@@ -718,10 +718,36 @@ add_filter( 'rest_pre_serve_request', function ( $served, $result, $request ) {
  * Ability para o agente diário
  * ------------------------------------------------------------------ */
 
+/** Apaga do painel os cliques de teste do Claude (número falso 5511000000000). A planilha é limpa à parte. */
+function dmads_clicks_delete_tests() {
+	global $wpdb;
+	$t = dmads_clicks_table();
+	$n = $wpdb->query( $wpdb->prepare( "DELETE FROM {$t} WHERE target = %s", '5511000000000' ) ); // phpcs:ignore WordPress.DB
+	return array( 'deleted' => (int) $n );
+}
+
 add_action( 'wp_abilities_api_init', function () {
 	if ( ! function_exists( 'wp_register_ability' ) ) {
 		return;
 	}
+	wp_register_ability( 'dmarts-ads/delete-test-clicks', array(
+		'label'               => 'Apagar cliques de teste',
+		'description'         => 'Apaga do painel os cliques de teste feitos pelo Claude com o número falso 5511000000000 (os testes de instalação da tag). Não apaga nenhum clique real. As linhas na planilha do cliente são apagadas à parte, pelo Google Sheets.',
+		'category'            => 'dmarts-ads',
+		'input_schema'        => array( 'type' => 'object', 'properties' => new stdClass(), 'additionalProperties' => false, 'default' => array() ),
+		'execute_callback'    => function () {
+			return dmads_clicks_delete_tests();
+		},
+		'permission_callback' => function () {
+			return current_user_can( DMADS_CAP );
+		},
+		'meta'                => array(
+			'show_in_rest' => true,
+			'mcp'          => array( 'public' => true ),
+			'annotations'  => array( 'readonly' => false, 'destructive' => true, 'idempotent' => true ),
+		),
+	) );
+
 	wp_register_ability( 'dmarts-ads/get-site-clicks', array(
 		'label'               => 'Cliques de contato nos sites',
 		'description'         => 'Resumo dos cliques reais em WhatsApp, telefone, e-mail e formulário nos sites dos clientes que têm a tag DM Arts (só contagens; sem gclid nem IP): total, vindos do Google Ads, por dia, por número (rótulo), por campanha (ID · utm_campaign), por palavra (utm_term), por página, por dispositivo, IPs com muitos cliques no mesmo dia (possível clique inválido) e a última vez que a tag enviou algo. Compare "from_ads" com as conversões do Google Ads para medir quanto o rastreamento perde. Sem filtros devolve todos os sites. Os dados completos ficam na planilha de cada cliente (sheet_id).',
