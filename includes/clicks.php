@@ -652,6 +652,9 @@ add_action( 'rest_api_init', function () {
 		'methods'             => 'GET',
 		'permission_callback' => 'dmads_tag_token_ok',
 		'callback'            => function ( WP_REST_Request $r ) {
+			$st              = dmads_tag_settings();
+			$st['bridge_at'] = wp_date( 'Y-m-d H:i' ); // a ponte passou por aqui, mesmo sem cliques novos.
+			update_option( 'dmads_tag_settings', $st, false );
 			return dmads_clicks_pending( (int) $r->get_param( 'limit' ) ? (int) $r->get_param( 'limit' ) : 500 );
 		},
 	) );
