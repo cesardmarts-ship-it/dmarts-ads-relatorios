@@ -442,6 +442,11 @@ function dmads_snapshot_diff( $old, $new ) {
 			}
 		}
 		foreach ( array( 'schedule' => array( 'Programação de anúncios alterada em ', 'programacao' ), 'locations' => array( 'Locais alterados em ', 'locais' ) ) as $f => $l ) {
+			// Locais de campanhas pausadas podem vir de fora do retrato (contas com milhares de locais).
+			// Só compara locais quando a campanha está ativa nos dois retratos, para não registrar mudança falsa.
+			if ( 'locations' === $f && ( 'ENABLED' !== strtoupper( $p['status'] ) || 'ENABLED' !== strtoupper( $c['status'] ) ) ) {
+				continue;
+			}
 			$added   = array_values( array_diff( $c[ $f ], $p[ $f ] ) );
 			$removed = array_values( array_diff( $p[ $f ], $c[ $f ] ) );
 			if ( $added || $removed ) {
@@ -730,7 +735,7 @@ add_action( 'wp_abilities_api_init', function () {
 
 	wp_register_ability( 'dmarts-ads/save-snapshots', array(
 		'label'               => 'Salvar o retrato das contas',
-		'description'         => 'Salva o retrato diário de cada conta (configuração das campanhas, programação, locais, conversões, desempenho por dia da semana×hora e por cidade). O painel compara com o retrato anterior e grava sozinho no histórico o que mudou (programação, locais, lance, orçamento, status, redes, conversões). Cada item: {client, account, date, campaigns:[{name, status, primary_status, status_reasons, bidding, target, budget (número), networks, geo_mode, schedule:["Seg 07:00-12:30 (+20%)"], locations:["São Paulo, SP (incluído)", "Raio 15 km: Rua X, São Paulo"]}], dow_hour:[[dia 0=seg..6=dom, hora, cliques, custo, conversões]], geo:[{name, clicks, cost, conv, targeted}], conversions:[{name, counting, primary, status}]}.',
+		'description'         => 'Salva o retrato diário de cada conta (configuração das campanhas, programação, locais, conversões, desempenho por dia da semana×hora e por cidade). O painel compara com o retrato anterior e grava sozinho no histórico o que mudou (programação, locais, lance, orçamento, status, redes, conversões). Cada item: {client, account, date, campaigns:[{name, status, primary_status, status_reasons, bidding, target, budget (número), networks, geo_mode, schedule:["Seg 07:00-12:30 (+20%)"], locations:["São Paulo, SP (incluído)", "Raio 15 km: Rua X, São Paulo"]}] (em campanhas PAUSED, locations pode ir vazio: o painel só compara locais de campanhas ativas), dow_hour:[[dia 0=seg..6=dom, hora, cliques, custo, conversões]], geo:[{name, clicks, cost, conv, targeted}], conversions:[{name, counting, primary, status}]}.',
 		'category'            => 'dmarts-ads',
 		'input_schema'        => array(
 			'type'       => 'object',

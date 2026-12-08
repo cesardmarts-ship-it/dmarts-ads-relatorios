@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.3
 Requires PHP: 7.4
-Stable tag: 1.7.7
+Stable tag: 1.7.8
 License: GPLv2 or later
 
 Painel de relatórios diários de Google Ads, com o tema DM Arts.
@@ -48,6 +48,9 @@ Ative "Ativar atualizações automáticas" em Plugins para instalar sozinho, ou 
 "dmarts-ads/update-plugin" para instalar na hora. A origem é fixa no código.
 
 == Changelog ==
+
+= 1.7.8 =
+* Retrato de configuração: locais de campanhas pausadas podem ficar de fora (contas com milhares de locais). O painel só compara locais de campanhas ativas nos dois retratos, sem registrar mudança falsa.
 
 = 1.7.7 =
 * Números de telefone transformados em link pela tag não ficam mais espremidos em temas que forçam largura fixa nos links (topo da Jabaquara).
