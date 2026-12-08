@@ -162,6 +162,8 @@ function dmads_script_config( $view, $report ) {
 		$extra['balances'] = dmads_balances_view_all();
 		$extra['today']    = wp_date( 'Y-m-d' );
 		$extra['saldosUrl'] = dmads_app_url( array( 'tela' => 'saldos' ) );
+		$extra['adsOcid']   = (object) dmads_ads_ocids();
+		$extra['appUrls']   = array( 'saldos' => dmads_app_url( array( 'tela' => 'saldos' ) ), 'cliques' => dmads_app_url( array( 'tela' => 'cliques' ) ), 'contas' => dmads_app_url( array( 'tela' => 'contas' ) ), 'historico' => dmads_app_url( array( 'tela' => 'historico' ) ) );
 	}
 	return $extra + array(
 		'view'     => $view,
@@ -173,6 +175,23 @@ function dmads_script_config( $view, $report ) {
 		'columns'  => dmads_task_columns(),
 		'clients'  => dmads_known_clients(),
 	);
+}
+
+/**
+ * Código interno (ocid) de cada conta no Google Ads, para os botões de ação dos alertas abrirem
+ * direto na conta certa. Sem ocid, o link usa o número da conta (__e) e o Google pode pedir para
+ * escolher a conta antes. Pode ser ajustado pelo filtro dmads_ads_ocids.
+ */
+function dmads_ads_ocids() {
+	$seed = array(
+		'9321137072' => '86822608',  // Chama Quente
+		'4976641940' => '135335299', // Mega
+		'6892587014' => '51770088',  // Jabaquara
+		'7588371839' => '96344504',  // CGtec
+		'4901161088' => '6549045035', // Fijitech
+	);
+	$saved = get_option( 'dmads_ads_ocids', array() );
+	return apply_filters( 'dmads_ads_ocids', array_merge( $seed, is_array( $saved ) ? $saved : array() ) );
 }
 
 function dmads_json_for_script( $data ) {

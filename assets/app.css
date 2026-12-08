@@ -201,6 +201,9 @@ body.dmads-app-body {margin:0;background:#fffdfd}
 .dmads-root .al-btns {display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .dmads-root .al-ack {font:inherit;font-size:12px;font-weight:500;padding:4px 10px;border-radius:var(--radius-pill);border:1px solid currentColor;background:var(--surface-raised);color:inherit;cursor:pointer;white-space:nowrap}
 .dmads-root .al-ack:hover {background:var(--surface-sunken)}
+.dmads-root a.al-go {text-decoration:none;font-weight:600;}
+.dmads-root a.al-go {background:var(--surface-raised);border-width:2px}
+.dmads-root a.al-go:hover {background:var(--surface-sunken)}
 .dmads-root .al-form form {display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .dmads-root .al-form .dm-input {flex:1;min-width:220px;min-height:32px;padding:4px 10px;font-size:13px}
 .dmads-root .al-done {background:var(--surface-raised);border:1px solid var(--line);border-radius:var(--radius-md);padding:10px 14px;font-size:13.5px}

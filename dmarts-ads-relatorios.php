@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       DM Arts — Relatórios Google Ads
  * Description:       Painel de relatórios diários de Google Ads dos clientes, com o tema DM Arts. Recebe os relatórios do agente do Claude pela API REST ou pelo MCP (Abilities API).
- * Version:           1.7.8
+ * Version:           1.7.9
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            DM Arts
@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'DMADS_VERSION', '1.7.8' );
+define( 'DMADS_VERSION', '1.7.9' );
 define( 'DMADS_FILE', __FILE__ );
 define( 'DMADS_URL', plugin_dir_url( __FILE__ ) );
 define( 'DMADS_CAP', 'manage_options' );
@@ -316,7 +316,7 @@ add_action( 'wp_abilities_api_init', function () {
 		'dmarts-ads/save-report',
 		array(
 			'label'               => 'Salvar relatório do Google Ads',
-			'description'         => 'Salva o relatório diário (JSON no formato schema 1: date, period, summary, alerts, priorities, clients[]). Se já existir relatório na mesma data, ele é substituído.',
+			'description'         => 'Salva o relatório diário (JSON no formato schema 1: date, period, summary, alerts, priorities, clients[]). Cada alerta pode ter "action": {"type": credito|orcamento|pausar|campanhas|conversoes|locais|programacao|palavras|termos|negativas|anuncios|cliques|saldos|ficha|historico, "campaign": nome da campanha (opcional), "label": texto do botão (opcional)}; o painel mostra um botão que abre o lugar certo no Google Ads ou no painel. Se já existir relatório na mesma data, ele é substituído.',
 			'category'            => 'dmarts-ads',
 			'input_schema'        => array(
 				'type'       => 'object',

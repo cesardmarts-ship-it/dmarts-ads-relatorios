@@ -279,6 +279,68 @@
       '</div></div></div></div>';
   }
 
+  // Botão de ação nos alertas: abre o lugar certo para resolver (Google Ads ou tela do painel).
+  var AL_ACTIONS = {
+    credito: { label: 'Adicionar crédito', path: '/aw/billing/summary' },
+    orcamento: { label: 'Alterar orçamento', path: '/aw/campaigns' },
+    pausar: { label: 'Pausar campanha', path: '/aw/campaigns' },
+    campanhas: { label: 'Abrir campanhas', path: '/aw/campaigns' },
+    conversoes: { label: 'Ver conversões', path: '/aw/conversions/all' },
+    locais: { label: 'Ajustar locais', path: '/aw/locations' },
+    programacao: { label: 'Ajustar programação', path: '/aw/adschedule' },
+    palavras: { label: 'Ver palavras-chave', path: '/aw/keywords' },
+    termos: { label: 'Ver termos de pesquisa', path: '/aw/keywords/searchterms' },
+    negativas: { label: 'Adicionar negativas', path: '/aw/keywords/negative' },
+    anuncios: { label: 'Ver anúncios', path: '/aw/ads' },
+    cliques: { label: 'Ver cliques do site', app: 'cliques' },
+    saldos: { label: 'Ver saldos', app: 'saldos' },
+    ficha: { label: 'Abrir ficha', app: 'contas' },
+    historico: { label: 'Ver histórico', app: 'historico' }
+  };
+  function alertActionType(al) {
+    if (al.action && al.action.type && AL_ACTIONS[al.action.type]) { return al.action.type; }
+    var k = String(al.key || '') + ' ' + String(al.title || '');
+    if (/saldo|cr[eé]dito|recarga|zerad/i.test(k)) { return 'credito'; }
+    if (/cliques-suspeitos|tag-sem-cliques|ponte-planilhas|tag dm arts/i.test(k)) { return 'cliques'; }
+    if (/rastreamento|convers/i.test(k)) { return 'conversoes'; }
+    if (/divergencia|locais|local /i.test(k)) { return 'locais'; }
+    if (/programa[cç][aã]o|hor[aá]rio/i.test(k)) { return 'programacao'; }
+    if (/negativ/i.test(k)) { return 'negativas'; }
+    if (/termo/i.test(k)) { return 'termos'; }
+    if (/palavra/i.test(k)) { return 'palavras'; }
+    if (/an[uú]ncio|reprovad/i.test(k)) { return 'anuncios'; }
+    if (/or[cç]amento|limitad/i.test(k)) { return 'orcamento'; }
+    if (/paus/i.test(k)) { return 'pausar'; }
+    if (/parou|sem gasto|n[aã]o gast/i.test(k)) { return 'campanhas'; }
+    if (/retrato/i.test(k)) { return 'historico'; }
+    return '';
+  }
+  function clientCid(name) {
+    if (!name) { return ''; }
+    var n = String(name).toLowerCase(), cid = '';
+    (CFG.balances || []).forEach(function (b) { if (!cid && String(b.name || '').toLowerCase() === n) { cid = String(b.cid || ''); } });
+    ((CFG.report && CFG.report.clients) || []).forEach(function (c) { if (!cid && String(c.name || '').toLowerCase() === n) { cid = String(c.account || '').replace(/\D/g, ''); } });
+    return cid;
+  }
+  function alertActionHtml(al) {
+    var t = alertActionType(al), a = AL_ACTIONS[t];
+    if (!a) { return ''; }
+    var label = (al.action && al.action.label) || a.label, url = '';
+    if (al.action && /^https:\/\/(ads\.google\.com|www\.otimizarwebsites\.com\.br)\//.test(al.action.url || '')) {
+      url = al.action.url;
+    } else if (a.app) {
+      url = (CFG.appUrls && CFG.appUrls[a.app]) || '';
+    } else {
+      var cid = clientCid(al.client);
+      if (!cid) { return ''; }
+      var ocid = CFG.adsOcid && CFG.adsOcid[cid];
+      url = 'https://ads.google.com' + a.path + '?' + (ocid ? 'ocid=' + encodeURIComponent(ocid) : '__e=' + encodeURIComponent(cid));
+    }
+    if (!url) { return ''; }
+    var camp = al.action && al.action.campaign ? ' title="Campanha: ' + esc(al.action.campaign) + '"' : '';
+    return '<a class="al-ack al-go" href="' + esc(url) + '" target="_blank" rel="noopener"' + camp + '>' + esc(label) + ' ↗</a>';
+  }
+
   // Alertas com ✓ (Resolvido / Ciente)
   function alertKey(al, i) { return (CFG.alertKeys && CFG.alertKeys[i]) || ('t-' + i); }
   function alertsHtml(r) {
@@ -291,7 +353,7 @@
       var al = o.al;
       return '<div class="dm-alert dm-alert-' + (LEVEL_BADGE[al.level] ? al.level : 'info') + ' al-row" data-key="' + esc(o.key) + '" data-i="' + o.i + '">' + icon('alert') +
         '<div class="al-text"><strong>' + esc(al.title) + '</strong> ' + esc(al.body) + '<div class="al-form" hidden></div></div>' +
-        '<div class="al-btns"><button type="button" class="al-ack" data-ack="resolvido">✓ Resolvido</button><button type="button" class="al-ack" data-ack="ciente">Ciente</button></div></div>';
+        '<div class="al-btns">' + alertActionHtml(al) + '<button type="button" class="al-ack" data-ack="resolvido">✓ Resolvido</button><button type="button" class="al-ack" data-ack="ciente">Ciente</button></div></div>';
     }).join('');
     if (done.length) {
       html += '<details class="al-done"><summary>Alertas tratados (' + done.length + ')</summary><ul>' + done.map(function (d) {
