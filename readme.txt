@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.3
 Requires PHP: 7.4
-Stable tag: 1.8.3
+Stable tag: 1.8.4
 License: GPLv2 or later
 
 Painel de relatórios diários de Google Ads, com o tema DM Arts.
@@ -48,6 +48,11 @@ Ative "Ativar atualizações automáticas" em Plugins para instalar sozinho, ou 
 "dmarts-ads/update-plugin" para instalar na hora. A origem é fixa no código.
 
 == Changelog ==
+
+= 1.8.4 =
+* Versão para celular em todas as telas: números em 2 colunas, alertas com o texto em largura total e os botões embaixo, Kanban deslizando uma coluna por vez, tabelas que rolam para o lado com a primeira coluna fixa, Saldos em cartões, sugestões sem estourar a largura.
+* Topo: menu compacto no notebook e botão de menu até 1320 px (antes o topo passava da tela).
+* Corrige "&gt;" aparecendo no lugar de ">" no Histórico, nas Contas e no Kanban.
 
 = 1.8.3 =
 * E-mail do relatório cerca de 40% menor: estilos repetidos viram classes no cabeçalho do e-mail.

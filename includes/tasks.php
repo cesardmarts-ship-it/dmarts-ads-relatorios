@@ -52,8 +52,8 @@ function dmads_task_to_array( $post ) {
 	$id = (int) $post->ID;
 	return array(
 		'id'          => $id,
-		'title'       => (string) $post->post_title,
-		'description' => (string) $post->post_content,
+		'title'       => html_entity_decode( (string) $post->post_title, ENT_QUOTES, 'UTF-8' ),
+		'description' => html_entity_decode( (string) $post->post_content, ENT_QUOTES, 'UTF-8' ),
 		'client'      => (string) get_post_meta( $id, '_dmads_client', true ),
 		'priority'    => (string) get_post_meta( $id, '_dmads_priority', true ),
 		'status'      => (string) get_post_meta( $id, '_dmads_status', true ),

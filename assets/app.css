@@ -101,7 +101,8 @@ body.dmads-app-body {margin:0;background:#fffdfd}
 .dmads-root .app-main {padding-top:8px}
 .dmads-root .period {margin:18px 0 -18px}
 .dmads-root .app-foot {margin-top:48px;padding:16px 0;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink-muted)}
-@media (max-width: 960px) {
+/* Menu vira botão (☰) antes de o topo ficar apertado. */
+@media (max-width: 1320px) {
   .dmads-root .appbar-in {flex-wrap:wrap;gap:10px}
   .dmads-root .nav-toggle {display:inline-flex}
   .dmads-root .appnav {display:none;flex-basis:100%;flex-direction:column;align-items:stretch;gap:6px;padding:6px 0 12px}
@@ -341,3 +342,85 @@ body.dmads-app-body {margin:0;background:#fffdfd}
 .dmads-root .ap-box.ap-aplicada {border-style:solid;border-color:var(--success-text);background:var(--success-subtle)}
 .dmads-root .ap-box.ap-aplicada .ap-tag {color:var(--success-text)}
 .dmads-root .ap-box.ap-descartada, .dmads-root .ap-box.ap-falhou {border-style:solid;border-color:var(--line);background:var(--surface-sunken)}
+
+/* ---------- celular e tablet (1.8.4) ---------- */
+/* Itens de grade não podem esticar a página por causa de tabelas largas: elas rolam dentro do .table-wrap. */
+.dmads-root .two > *, .dmads-root .dm-grid > *, .dmads-root .client > *, .dmads-root .iv-row > *, .dmads-root .pf-row > *, .dmads-root .ac-grid > * {min-width:0}
+.dmads-root .table-wrap {-webkit-overflow-scrolling:touch}
+/* Rótulos só para leitores de tela (classe do WordPress) não podem alargar a página. */
+.dmads-root .kb-board, .dmads-root .table-wrap, .dmads-root .dm-card {position:relative}
+.dmads-root .screen-reader-text {position:absolute !important;left:0;top:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media (max-width: 960px) {
+  .dmads-root .kb-board {display:flex;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+  .dmads-root .kb-col {flex:0 0 300px;scroll-snap-align:start}
+}
+@media (max-width: 640px) {
+  .dmads-root .wrap, .dmads-root .topbar-in, .dmads-root .appbar-in {padding-left:14px;padding-right:14px}
+  .dmads-root .hero {padding:24px 0 12px}
+  .dmads-root .hero h1, .dmads-root .h1 {font-size:26px}
+  .dmads-root .kb-h1 {font-size:24px}
+  /* Números em 2 colunas, mais compactos. */
+  .dmads-root .dm-grid, .dmads-root .client .stats, .dmads-root .bl-grid {grid-template-columns:1fr 1fr;gap:10px}
+  .dmads-root .dm-grid .dm-card-body, .dmads-root .stats .dm-card-body, .dmads-root .bl-grid .dm-card-body {padding:12px}
+  .dmads-root .dm-stat {flex-direction:column;gap:8px}
+  .dmads-root .dm-stat-icon {width:34px;height:34px;border-radius:10px}
+  .dmads-root .dm-stat-icon .dm-i {width:18px;height:18px}
+  .dmads-root .dm-stat-label {font-size:12px}
+  .dmads-root .dm-stat-value {font-size:21px}
+  .dmads-root .dm-stat-delta {flex-wrap:wrap;font-size:12px}
+  .dmads-root .dm-card-body {padding:14px}
+  .dmads-root .dm-card-header {padding:14px 14px 0}
+  .dmads-root .dm-card-title::before {left:-14px}
+  /* Alertas: texto em largura total e botões embaixo. */
+  .dmads-root .alerts .dm-alert, .dmads-root .al-row {flex-wrap:wrap;align-items:flex-start}
+  .dmads-root .al-row > div:not(.al-btns) {flex:1 1 0;min-width:0}
+  .dmads-root .al-btns {flex-basis:100%;justify-content:flex-start;padding-left:32px;margin-top:4px}
+  .dmads-root .al-btns .al-ack {font-size:13px;padding:7px 12px}
+  /* Kanban: uma coluna por tela, deslizando para o lado. */
+  .dmads-root .kb-board {margin:0 -14px;padding:0 14px 12px;scroll-padding-left:14px}
+  .dmads-root .kb-col {flex:0 0 86vw}
+  /* Tabelas mais justas (continuam rolando para o lado). */
+  .dmads-root .dm-table {font-size:13.5px}
+  .dmads-root .dm-table td {padding:10px 8px}
+  .dmads-root .dm-table th {padding:8px}
+  .dmads-root .dm-table th:first-child, .dmads-root .dm-table td:first-child {padding-left:10px}
+  .dmads-root .dm-table th:last-child, .dmads-root .dm-table td:last-child {padding-right:10px}
+  /* Primeira coluna fixa ao rolar a tabela para o lado. */
+  .dmads-root .table-wrap .dm-table td:first-child {position:sticky;left:0;z-index:1;background:var(--surface-raised);box-shadow:1px 0 0 var(--line)}
+  .dmads-root .table-wrap .dm-table th:first-child {position:sticky;left:0;z-index:2;background:var(--surface-sunken)}
+  .dmads-root .table-wrap .dm-table td:first-child {min-width:130px;max-width:170px}
+  .dmads-root .bl-table td:last-child, .dmads-root .bl-table td:nth-last-child(2) {white-space:nowrap}
+  /* Contas, histórico, sugestões. */
+  .dmads-root .ac-grid {grid-template-columns:1fr}
+  .dmads-root .ac-nums {grid-template-columns:1fr 1fr;row-gap:10px}
+  .dmads-root .hi-item {grid-template-columns:44px 1fr;padding:10px 12px}
+  .dmads-root .priorities li {grid-template-columns:30px 1fr}
+  .dmads-root .sugg li {grid-template-columns:1fr;gap:6px}
+  .dmads-root .sugg li > *, .dmads-root .priorities li > * {min-width:0}
+  .dmads-root .s-title, .dmads-root .s-body, .dmads-root .dm-alert, .dmads-root .kb-card, .dmads-root .hi-item {overflow-wrap:anywhere}
+  .dmads-root .navbtn, .dmads-root .dm-btn {min-height:40px}
+}
+@media (max-width: 640px) {
+  /* Saldos: cada conta vira um cartão (rótulo + valor), com os botões embaixo. */
+  .dmads-root .bl-table thead {display:none}
+  .dmads-root .bl-table, .dmads-root .bl-table tbody {display:block;width:100%}
+  .dmads-root .bl-table tr.bl-row {display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;padding:14px 4px;border-bottom:1px solid var(--line)}
+  .dmads-root .bl-table tr.bl-row td {display:block;padding:0 !important;border:0;text-align:left;position:static !important;box-shadow:none !important;min-width:0 !important;max-width:none !important;background:transparent !important;white-space:normal !important}
+  .dmads-root .bl-table tr.bl-row td:nth-child(1) {grid-column:1 / -1;font-size:15px}
+  .dmads-root .bl-table tr.bl-row td:nth-child(2)::before {content:"Saldo estimado";display:block;font-size:11.5px;color:var(--ink-muted)}
+  .dmads-root .bl-table tr.bl-row td:nth-child(3)::before {content:"Mínimo";display:block;font-size:11.5px;color:var(--ink-muted)}
+  .dmads-root .bl-table tr.bl-row td:nth-child(4)::before {content:"Ritmo";display:block;font-size:11.5px;color:var(--ink-muted)}
+  .dmads-root .bl-table tr.bl-row td:nth-child(5)::before {content:"Última leitura";display:block;font-size:11.5px;color:var(--ink-muted)}
+  .dmads-root .bl-table tr.bl-row td:nth-child(6) {grid-column:1 / -1}
+  .dmads-root .bl-table tr.bl-row td.bl-btns {grid-column:1 / -1;display:flex;flex-direction:row;flex-wrap:nowrap;gap:6px;margin-top:4px}
+  .dmads-root .bl-table tr.bl-row td.bl-btns .bl-btn {width:auto;flex:1 1 0;margin:0;padding:8px 6px}
+  .dmads-root .bl-table tr.bl-detail, .dmads-root .bl-table tr.bl-detail td {display:block;width:100%}
+}
+/* Topo no notebook: menu mais compacto para caber sem rolar para o lado. */
+.dmads-root .appbar-in {box-sizing:border-box;width:100%;max-width:1440px}
+@media (min-width: 1321px) and (max-width: 1600px) {
+  .dmads-root .appbar-in {gap:12px}
+  .dmads-root .appnav {gap:4px}
+  .dmads-root .navbtn {padding:6px 9px}
+  .dmads-root .nav-user {display:none}
+}
