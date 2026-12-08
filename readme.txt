@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.3
 Requires PHP: 7.4
-Stable tag: 1.8.0
+Stable tag: 1.8.1
 License: GPLv2 or later
 
 Painel de relatórios diários de Google Ads, com o tema DM Arts.
@@ -48,6 +48,9 @@ Ative "Ativar atualizações automáticas" em Plugins para instalar sozinho, ou 
 "dmarts-ads/update-plugin" para instalar na hora. A origem é fixa no código.
 
 == Changelog ==
+
+= 1.8.1 =
+* Nova ability send-report-email: o próprio painel envia o e-mail do relatório em HTML (wp_mail), sem o agente precisar repassar o HTML. Rota REST /report-email para teste e prévia.
 
 = 1.8.0 =
 * Botões de ação também nos cartões do Kanban (sem atrapalhar o arrastar) e no e-mail do relatório.

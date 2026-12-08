@@ -253,10 +253,94 @@ function dmads_report_email( $r, $opts = array() ) {
 	);
 }
 
+
+/** Destinatários permitidos para o envio pelo próprio painel (evita uso indevido). */
+function dmads_report_email_recipients() {
+	return apply_filters( 'dmads_report_email_recipients', array( 'cesar.dmarts@gmail.com' ) );
+}
+
+/**
+ * Envia o e-mail do relatório pelo WordPress (wp_mail), em HTML com versão em texto.
+ *
+ * @return array|WP_Error
+ */
+function dmads_send_report_email( $input ) {
+	$input = (array) $input;
+	$r     = dmads_get_report( isset( $input['date'] ) ? (string) $input['date'] : '' );
+	if ( ! $r ) {
+		return new WP_Error( 'dmads_not_found', 'Não há relatório nessa data.' );
+	}
+	$allowed = dmads_report_email_recipients();
+	$to      = isset( $input['to'] ) ? sanitize_email( $input['to'] ) : $allowed[0];
+	if ( ! in_array( $to, $allowed, true ) ) {
+		return new WP_Error( 'dmads_to', 'Destinatário não permitido.' );
+	}
+	$m       = dmads_report_email( $r, $input );
+	$subject = ( ! empty( $input['test'] ) ? '[TESTE] ' : '' ) . $m['subject'];
+	$alt     = function ( $phpmailer ) use ( $m ) {
+		$phpmailer->AltBody = $m['text']; // phpcs:ignore WordPress.NamingConventions.ValidVariableName
+	};
+	add_action( 'phpmailer_init', $alt );
+	$ok = wp_mail( $to, $subject, $m['html'], array( 'Content-Type: text/html; charset=UTF-8', 'From: DM Arts Ads <' . get_option( 'admin_email' ) . '>' ) );
+	remove_action( 'phpmailer_init', $alt );
+	if ( ! $ok ) {
+		return new WP_Error( 'dmads_mail', 'O WordPress não conseguiu enviar o e-mail (wp_mail falhou).' );
+	}
+	return array( 'sent' => true, 'to' => $to, 'subject' => $subject, 'bytes' => strlen( $m['html'] ) );
+}
+
+add_action( 'rest_api_init', function () {
+	register_rest_route(
+		'dmarts-ads/v1',
+		'/report-email',
+		array(
+			'methods'             => 'POST',
+			'permission_callback' => function () {
+				return current_user_can( DMADS_CAP );
+			},
+			'callback'            => function ( WP_REST_Request $req ) {
+				$p = (array) $req->get_json_params();
+				if ( ! empty( $p['preview'] ) ) {
+					$r = dmads_get_report( isset( $p['date'] ) ? (string) $p['date'] : '' );
+					return $r ? rest_ensure_response( dmads_report_email( $r, $p ) ) : new WP_Error( 'dmads_not_found', 'Não há relatório.', array( 'status' => 404 ) );
+				}
+				$res = dmads_send_report_email( $p );
+				return is_wp_error( $res ) ? $res : rest_ensure_response( $res );
+			},
+		)
+	);
+} );
+
 add_action( 'wp_abilities_api_init', function () {
 	if ( ! function_exists( 'wp_register_ability' ) ) {
 		return;
 	}
+	wp_register_ability(
+		'dmarts-ads/send-report-email',
+		array(
+			'label'               => 'Enviar o e-mail do relatório (HTML)',
+			'description'         => 'Envia pelo próprio painel (wp_mail) o e-mail do relatório salvo de uma data (ou o mais recente), em HTML com botões de ação e versão em texto, para cesar.dmarts@gmail.com. Opcional: drive_url (link do arquivo no Drive) e notes (linhas extras). Devolve sent=true ou erro.',
+			'category'            => 'dmarts-ads',
+			'input_schema'        => array(
+				'type'       => 'object',
+				'properties' => array(
+					'date'      => array( 'type' => 'string', 'pattern' => '^\\d{4}-\\d{2}-\\d{2}$' ),
+					'drive_url' => array( 'type' => 'string' ),
+					'notes'     => array( 'type' => 'array', 'items' => array( 'type' => 'string' ) ),
+				),
+			),
+			'execute_callback'    => 'dmads_send_report_email',
+			'permission_callback' => function () {
+				return current_user_can( DMADS_CAP );
+			},
+			'meta'                => array(
+				'annotations'  => array( 'readonly' => false, 'destructive' => false, 'idempotent' => false ),
+				'show_in_rest' => true,
+				'mcp'          => array( 'public' => true ),
+			),
+		)
+	);
+
 	wp_register_ability(
 		'dmarts-ads/get-report-email',
 		array(
