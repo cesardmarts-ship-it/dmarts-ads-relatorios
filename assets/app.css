@@ -141,6 +141,9 @@ body.dmads-app-body {margin:0;background:#fffdfd}
 .dmads-root .kb-desc {margin:0 0 8px;font-size:13px;color:var(--ink-soft);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .dmads-root .kb-card.expanded .kb-desc {-webkit-line-clamp:unset;display:block}
 .dmads-root .kb-meta {font-size:11.5px;color:var(--ink-muted);margin-bottom:8px}
+.dmads-root .kb-go-row {margin:0 0 8px}
+.dmads-root a.kb-go {display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:var(--radius-pill);background:var(--primary);color:var(--on-primary);text-decoration:none;cursor:pointer;-webkit-user-drag:none;user-select:none}
+.dmads-root a.kb-go:hover {filter:brightness(.95)}
 .dmads-root .kb-actions {display:flex;gap:6px;align-items:center;border-top:1px solid var(--line);padding-top:8px}
 .dmads-root .kb-move {flex:1;height:30px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface-raised);color:var(--ink);font:inherit;font-size:12px;padding:0 6px}
 .dmads-root .kb-del {font:inherit;font-size:12px;border:0;background:transparent;color:var(--ink-muted);cursor:pointer;padding:4px 6px;border-radius:var(--radius-sm)}

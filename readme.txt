@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.3
 Requires PHP: 7.4
-Stable tag: 1.7.9
+Stable tag: 1.8.0
 License: GPLv2 or later
 
 Painel de relatórios diários de Google Ads, com o tema DM Arts.
@@ -48,6 +48,11 @@ Ative "Ativar atualizações automáticas" em Plugins para instalar sozinho, ou 
 "dmarts-ads/update-plugin" para instalar na hora. A origem é fixa no código.
 
 == Changelog ==
+
+= 1.8.0 =
+* Botões de ação também nos cartões do Kanban (sem atrapalhar o arrastar) e no e-mail do relatório.
+* Nova ability get-report-email: e-mail do relatório em HTML (cabeçalho, totais, alertas, prioridades, blocos por cliente, alterações prontas e rodapé com botões), com versão em texto.
+* add-tasks aceita "action" em cada cartão.
 
 = 1.7.9 =
 * Alertas do relatório ganham um botão de ação (Adicionar crédito, Alterar orçamento, Pausar campanha, Ver conversões, Ajustar locais etc.) que abre direto a tela certa da conta no Google Ads ou do painel. O agente pode indicar a ação no alerta (campo action); sem isso, o painel deduz pelo tipo do alerta.

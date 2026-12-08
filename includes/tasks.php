@@ -63,6 +63,12 @@ function dmads_task_to_array( $post ) {
 		'done_at'     => (string) get_post_meta( $id, '_dmads_done_at', true ),
 		'created'     => get_post_time( 'Y-m-d', false, $post ),
 		'key'         => (string) get_post_meta( $id, '_dmads_key', true ),
+		'action'      => function_exists( 'dmads_action_for' ) ? dmads_action_for( array(
+			'client'      => (string) get_post_meta( $id, '_dmads_client', true ),
+			'title'       => (string) $post->post_title,
+			'description' => (string) $post->post_content,
+			'action'      => (array) get_post_meta( $id, '_dmads_action', true ),
+		) ) : null,
 	);
 }
 
@@ -126,6 +132,9 @@ function dmads_create_task( $t ) {
 	update_post_meta( $id, '_dmads_source_date', $date );
 	update_post_meta( $id, '_dmads_origin', $origin );
 	update_post_meta( $id, '_dmads_key', $key );
+	if ( ! empty( $t['action'] ) && function_exists( 'dmads_action_sanitize' ) ) {
+		update_post_meta( $id, '_dmads_action', dmads_action_sanitize( $t['action'] ) );
+	}
 	if ( 'done' === $status ) {
 		update_post_meta( $id, '_dmads_done_at', current_time( 'Y-m-d' ) );
 	}
@@ -298,6 +307,10 @@ add_action( 'wp_abilities_api_init', function () {
 								'description' => array( 'type' => 'string' ),
 								'priority'    => array( 'type' => 'string', 'enum' => dmads_task_priorities() ),
 								'source_date' => array( 'type' => 'string', 'description' => 'Data do relatório de origem (AAAA-MM-DD).' ),
+								'action'      => array(
+									'type'        => 'object',
+									'description' => 'Botão de ação do cartão (opcional): {type: credito|orcamento|pausar|campanhas|lances|conversoes|locais|programacao|palavras|termos|negativas|anuncios|cliques|saldos|ficha|historico, campaign: nome da campanha, label: texto do botão}. Sem isso, o painel deduz pelo título.',
+								),
 							),
 							'required'   => array( 'client', 'title' ),
 						),
