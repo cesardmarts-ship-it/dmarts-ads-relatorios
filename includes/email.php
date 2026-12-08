@@ -248,11 +248,46 @@ function dmads_report_email( $r, $opts = array() ) {
 
 	return array(
 		'subject' => $subject,
-		'html'    => $h,
+		'html'    => dmads_email_compact( $h ),
 		'text'    => implode( "\n", $text ),
 	);
 }
 
+
+
+/**
+ * Encurta o HTML: estilos repetidos viram classes num <style> no <head> (Gmail, Apple Mail e
+ * Outlook aceitam). Estilos únicos continuam inline. Reduz bastante o tamanho do e-mail.
+ */
+function dmads_email_compact( $html ) {
+	if ( ! preg_match_all( '/ style="([^"]+)"/', $html, $m ) ) {
+		return $html;
+	}
+	$count = array_count_values( $m[1] );
+	arsort( $count );
+	$css = '';
+	$map = array();
+	$i   = 0;
+	foreach ( $count as $style => $n ) {
+		if ( $n < 2 || strlen( $style ) < 12 ) {
+			continue;
+		}
+		$cls           = 'd' . base_convert( (string) $i++, 10, 36 );
+		$map[ $style ] = $cls;
+		$css          .= '.' . $cls . '{' . $style . '}';
+	}
+	if ( ! $map ) {
+		return $html;
+	}
+	$html = preg_replace_callback(
+		'/ style="([^"]+)"/',
+		function ( $x ) use ( $map ) {
+			return isset( $map[ $x[1] ] ) ? ' class="' . $map[ $x[1] ] . '"' : $x[0];
+		},
+		$html
+	);
+	return str_replace( '</head>', '<style>' . $css . '</style></head>', $html );
+}
 
 /** Destinatários permitidos para o envio pelo próprio painel (evita uso indevido). */
 function dmads_report_email_recipients() {

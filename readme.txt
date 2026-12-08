@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.3
 Requires PHP: 7.4
-Stable tag: 1.8.2
+Stable tag: 1.8.3
 License: GPLv2 or later
 
 Painel de relatórios diários de Google Ads, com o tema DM Arts.
@@ -48,6 +48,9 @@ Ative "Ativar atualizações automáticas" em Plugins para instalar sozinho, ou 
 "dmarts-ads/update-plugin" para instalar na hora. A origem é fixa no código.
 
 == Changelog ==
+
+= 1.8.3 =
+* E-mail do relatório cerca de 40% menor: estilos repetidos viram classes no cabeçalho do e-mail.
 
 = 1.8.2 =
 * send-report-email usa o remetente padrão do WordPress e devolve o motivo quando o servidor não envia.
