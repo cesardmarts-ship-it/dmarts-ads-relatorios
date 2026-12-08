@@ -280,11 +280,17 @@ function dmads_send_report_email( $input ) {
 	$alt     = function ( $phpmailer ) use ( $m ) {
 		$phpmailer->AltBody = $m['text']; // phpcs:ignore WordPress.NamingConventions.ValidVariableName
 	};
+	$err  = '';
+	$fail = function ( $e ) use ( &$err ) {
+		$err = is_wp_error( $e ) ? $e->get_error_message() : '';
+	};
 	add_action( 'phpmailer_init', $alt );
-	$ok = wp_mail( $to, $subject, $m['html'], array( 'Content-Type: text/html; charset=UTF-8', 'From: DM Arts Ads <' . get_option( 'admin_email' ) . '>' ) );
+	add_action( 'wp_mail_failed', $fail );
+	$ok = wp_mail( $to, $subject, $m['html'], array( 'Content-Type: text/html; charset=UTF-8' ) );
 	remove_action( 'phpmailer_init', $alt );
+	remove_action( 'wp_mail_failed', $fail );
 	if ( ! $ok ) {
-		return new WP_Error( 'dmads_mail', 'O WordPress não conseguiu enviar o e-mail (wp_mail falhou).' );
+		return new WP_Error( 'dmads_mail', 'O WordPress não conseguiu enviar o e-mail: ' . ( $err ? $err : 'wp_mail falhou' ) . '. Use get-report-email e envie pelo Gmail.' );
 	}
 	return array( 'sent' => true, 'to' => $to, 'subject' => $subject, 'bytes' => strlen( $m['html'] ) );
 }
