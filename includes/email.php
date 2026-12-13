@@ -35,15 +35,24 @@ function dmads_email_delta( $cur, $prev, $up_is_good ) {
 	return '<span style="color:' . $color . ';font-size:12px;font-weight:600">' . ( $d >= 0 ? '▲ ' : '▼ ' ) . dmads_email_num( abs( $d ), 1 ) . '%</span>';
 }
 
-/** Botão "à prova de e-mail" (link com cara de botão). */
+/**
+ * Botão "à prova de e-mail": usa <table> com bgcolor para o Outlook, que ignora
+ * `background` em <a> inline-block. Cada botão é uma tabela independente, para
+ * não grudarem uns nos outros no rodapé.
+ */
 function dmads_email_button( $label, $url, $style = 'primary' ) {
 	$styles = array(
-		'primary' => 'background:#f8c800;color:#101830;border:1px solid #e0b400',
-		'dark'    => 'background:#101830;color:#ffffff;border:1px solid #101830',
-		'light'   => 'background:#ffffff;color:#101830;border:1px solid #c9cfdb',
+		'primary' => array( 'bg' => '#f8c800', 'fg' => '#101830', 'br' => '#e0b400' ),
+		'dark'    => array( 'bg' => '#101830', 'fg' => '#ffffff', 'br' => '#101830' ),
+		'light'   => array( 'bg' => '#ffffff', 'fg' => '#101830', 'br' => '#c9cfdb' ),
 	);
-	$s = isset( $styles[ $style ] ) ? $styles[ $style ] : $styles['primary'];
-	return '<a href="' . esc_url( $url ) . '" target="_blank" style="display:inline-block;' . $s . ';border-radius:999px;padding:8px 16px;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:700;line-height:16px;text-decoration:none;white-space:nowrap;margin:4px 6px 0 0">' . esc_html( $label ) . ' &#8599;</a>';
+	$s    = isset( $styles[ $style ] ) ? $styles[ $style ] : $styles['primary'];
+	$font = 'font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:700;line-height:16px;';
+	return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="display:inline-table;margin:4px 6px 0 0;border-collapse:separate">' .
+		'<tr><td align="center" bgcolor="' . $s['bg'] . '" style="background:' . $s['bg'] . ';border:1px solid ' . $s['br'] . ';border-radius:999px;padding:8px 16px">' .
+		'<a href="' . esc_url( $url ) . '" target="_blank" style="' . $font . 'color:' . $s['fg'] . ';text-decoration:none;white-space:nowrap">' .
+		esc_html( $label ) . ' &#8599;</a>' .
+		'</td></tr></table>';
 }
 
 /**
@@ -255,7 +264,7 @@ function dmads_report_email( $r, $opts = array() ) {
 
 /** Destinatários permitidos para o envio pelo próprio painel (evita uso indevido). */
 function dmads_report_email_recipients() {
-	return apply_filters( 'dmads_report_email_recipients', array( 'cesar.dmarts@gmail.com' ) );
+	return apply_filters( 'dmads_report_email_recipients', array( 'cesar@dmarts.com.br', 'cesar.dmarts@gmail.com' ) );
 }
 
 /**
