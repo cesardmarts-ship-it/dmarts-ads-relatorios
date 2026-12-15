@@ -89,10 +89,14 @@ function dmads_report_email( $r, $opts = array() ) {
 	$h .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef1f6"><tr><td align="center" style="padding:24px 12px">';
 	$h .= '<table role="presentation" width="640" cellpadding="0" cellspacing="0" style="width:100%;max-width:640px">';
 
-	// Cabeçalho.
+	// Cabeçalho (com logo DM Arts no topo).
+	$logo_url = defined( 'DMADS_URL' ) ? DMADS_URL . 'assets/logo-dmarts.png' : '';
 	$h .= '<tr><td style="background:#101830;border-radius:14px 14px 0 0;padding:22px 26px">';
-	$h .= '<div style="' . $font . 'font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#f8c800;font-weight:700">DM Arts · Google Ads</div>';
-	$h .= '<div style="' . $font . 'font-size:22px;font-weight:700;color:#ffffff;margin-top:6px">Relatório de ' . $e( dmads_email_ddmm( $date ) ) . '</div>';
+	if ( $logo_url ) {
+		$h .= '<img src="' . esc_url( $logo_url ) . '" alt="DM Arts" width="140" height="44" style="display:block;border:0;margin:0 0 14px 0;max-width:140px;height:auto">';
+	}
+	$h .= '<div style="' . $font . 'font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#f8c800;font-weight:700">Relatório Google Ads</div>';
+	$h .= '<div style="' . $font . 'font-size:22px;font-weight:700;color:#ffffff;margin-top:6px">' . $e( dmads_email_ddmm( $date ) ) . '</div>';
 	if ( ! empty( $r['period']['current'] ) ) {
 		$h .= '<div style="' . $font . 'font-size:13px;color:#c9cfdb;margin-top:4px">Período: ' . $e( $r['period']['current'] ) . ( ! empty( $r['period']['previous'] ) ? ' · comparado com ' . $e( $r['period']['previous'] ) : '' ) . '</div>';
 	}
