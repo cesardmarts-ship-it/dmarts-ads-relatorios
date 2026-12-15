@@ -268,7 +268,7 @@ function dmads_report_email( $r, $opts = array() ) {
 
 /** Destinatários permitidos para o envio pelo próprio painel (evita uso indevido). */
 function dmads_report_email_recipients() {
-	return apply_filters( 'dmads_report_email_recipients', array( 'cesar@dmarts.com.br', 'cesar.dmarts@gmail.com' ) );
+	return apply_filters( 'dmads_report_email_recipients', array( 'cesar.dmarts@gmail.com', 'cesar@dmarts.com.br' ) );
 }
 
 /**
