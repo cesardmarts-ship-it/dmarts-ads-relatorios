@@ -18,6 +18,8 @@
     var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
+  var FORMAS = ['PIX', 'Boleto', 'Cartão', 'Transferência', 'Outro'];
+  function formas(sel) { return '<option value="">Não informada</option>' + FORMAS.map(function (f) { return '<option' + (f === sel ? ' selected' : '') + '>' + f + '</option>'; }).join(''); }
   function byCid(cid) { for (var i = 0; i < rows.length; i++) { if (rows[i].cid === cid) { return rows[i]; } } return null; }
   function put(v) { for (var i = 0; i < rows.length; i++) { if (rows[i].cid === v.cid) { rows[i] = v; return; } } rows.push(v); rows.sort(function (a, b) { return a.name.localeCompare(b.name); }); }
 
@@ -42,15 +44,16 @@
         '<div class="bl-actions"><button class="dm-btn dm-btn-primary dm-btn-sm" type="submit">Salvar saldo</button><button class="dm-btn dm-btn-light dm-btn-sm bl-close" type="button">Cancelar</button></div></form>';
     } else if (open.panel === 'topup') {
       var list = (r.topups || []).map(function (t, i) {
-        var counts = !r.ref_at || t.at >= r.ref_at;
-        return '<li>' + esc(dt(t.at)) + ' · <b>' + brl(t.amount) + '</b>' + (t.note ? ' · ' + esc(t.note) : '') + (counts ? '' : ' <span class="muted small">(antes do saldo informado)</span>') +
+        var counts = r.source === 'google' || !r.ref_at || t.at >= r.ref_at;
+        return '<li>' + esc(dt(t.at)) + ' · <b>' + brl(t.amount) + '</b> · <select class="bl-forma" aria-label="Forma de pagamento" data-cid="' + r.cid + '" data-i="' + i + '">' + formas(t.method) + '</select>' + (t.gid ? ' · <span class="small muted">confirmado pelo Google</span>' : '') + (t.note ? ' · ' + esc(t.note) : '') + (counts ? '' : ' <span class="muted small">(antes do saldo informado)</span>') +
           ' <button type="button" class="bl-link bl-del-topup" data-cid="' + r.cid + '" data-i="' + i + '">remover</button></li>';
       }).join('');
       html = '<form class="bl-form" data-form="topup" data-cid="' + r.cid + '">' +
-        '<p class="small muted">Registre cada boleto ou PIX quando o valor entrar na conta.</p>' +
+        '<p class="small muted">' + (r.source === 'google' ? 'Os créditos desta conta entram sozinhos, com data e valor. O Google não informa a forma de pagamento: confira ou troque na lista.' : 'Registre cada boleto ou PIX quando o valor entrar na conta.') + '</p>' +
         '<div class="bl-grid"><label>Valor (R$)<input class="dm-input" name="amount" inputmode="decimal" placeholder="500,00" required></label>' +
         '<label>Data e hora<input class="dm-input" type="datetime-local" name="at" value="' + nowLocal() + '" required></label>' +
-        '<label>Observação<input class="dm-input" name="note" placeholder="Boleto, PIX…"></label></div>' +
+        '<label>Forma de pagamento<select class="dm-input" name="method">' + formas(r.pay_method) + '</select></label>' +
+        '<label>Observação<input class="dm-input" name="note" placeholder="opcional"></label></div>' +
         '<div class="bl-actions"><button class="dm-btn dm-btn-primary dm-btn-sm" type="submit">Registrar recarga</button><button class="dm-btn dm-btn-light dm-btn-sm bl-close" type="button">Fechar</button></div>' +
         (list ? '<ul class="bl-topups">' + list + '</ul>' : '') + '</form>';
     } else if (open.panel === 'cfg') {
@@ -58,7 +61,8 @@
         '<div class="bl-grid"><label>Nome do cliente<input class="dm-input" name="name" value="' + esc(r.name) + '" required></label>' +
         '<label>Mínimo de operação (R$)<input class="dm-input" name="min" inputmode="decimal" value="' + U.fmt(r.min, 2) + '"></label>' +
         '<label>Alertar também se durar menos de (dias)<input class="dm-input" name="min_days" inputmode="decimal" value="' + U.fmt(r.min_days, 0) + '"><span class="small muted">0 = não usar</span></label>' +
-        '<label>E-mail específico (opcional)<input class="dm-input" type="email" name="email" value="' + esc(r.email) + '" placeholder="usa o e-mail geral"></label></div>' +
+        '<label>E-mail específico (opcional)<input class="dm-input" type="email" name="email" value="' + esc(r.email) + '" placeholder="usa o e-mail geral"></label>' +
+        '<label>Forma de pagamento habitual<select class="dm-input" name="pay_method">' + formas(r.pay_method) + '</select><span class="small muted">usada nos créditos que entram sozinhos</span></label></div>' +
         '<label class="bl-check"><input type="checkbox" name="enabled"' + (r.enabled ? ' checked' : '') + '> Monitorar esta conta</label>' +
         '<div class="bl-actions"><button class="dm-btn dm-btn-primary dm-btn-sm" type="submit">Salvar</button><button class="dm-btn dm-btn-light dm-btn-sm bl-close" type="button">Cancelar</button>' +
         '<span class="nav-spacer"></span><button type="button" class="bl-link bl-del-acc" data-cid="' + r.cid + '">Remover conta do monitoramento</button></div></form>';
@@ -68,18 +72,18 @@
 
   function row(r) {
     var est = r.estimated === null ? '<span class="muted">—</span>' : '<b class="' + (r.status.level === 'danger' ? 'neg' : (r.status.level === 'warning' ? 'warn' : '')) + '">' + brl(r.estimated) + '</b>';
+    var detail = r.source === 'google' ? '<div class="small muted">lido no Google Ads' + (r.topups && r.topups.length ? ' · último crédito ' + brl(r.topups[r.topups.length - 1].amount) + ' em ' + esc(dt(r.topups[r.topups.length - 1].at)) : '') + '</div>' : r.ref_at ? '<div class="small muted">informado ' + brl(r.ref_balance) + ' em ' + esc(dt(r.ref_at)) + (r.topups_since ? ' · + ' + brl(r.topups_since) + ' recargas' : '') + (r.cost_since_ref ? ' · − ' + brl(r.cost_since_ref) + ' gastos' : '') + '</div>' : '';
+    // Badge da origem do saldo (GIO / Google / Estimado).
     var srcTag = '';
     if (r.gio_connected) {
-      var when = r.gio_last_sync ? ' · atualizado ' + esc(dt(r.gio_last_sync)) : '';
-      srcTag = '<span class="dm-badge dm-badge-success bl-gio-badge" title="Saldo sincronizado da GIO Brain' + when + '">🔗 GIO</span>';
-    } else if (r.ref_source === 'google') {
-      srcTag = '<span class="dm-badge dm-badge-info bl-gio-badge" title="Saldo lido pelo script do Google Ads">Google</span>';
+      srcTag = ' <span class="dm-badge dm-badge-success bl-src-badge" title="Saldo sincronizado da GIO Brain' + (r.google_at ? ' · atualizado ' + esc(dt(r.google_at)) : '') + '">🔗 GIO</span>';
+    } else if (r.source === 'google') {
+      srcTag = ' <span class="dm-badge dm-badge-info bl-src-badge" title="Saldo lido pelo script do Google Ads">Google</span>';
     } else if (r.ref_balance !== null) {
-      srcTag = '<span class="dm-badge dm-badge-light bl-gio-badge" title="Saldo estimado: informado + recargas − gastos">Estimado</span>';
+      srcTag = ' <span class="dm-badge dm-badge-light bl-src-badge" title="Saldo estimado: informado + recargas − gastos">Estimado</span>';
     }
-    var detail = r.ref_at ? '<div class="small muted">informado ' + brl(r.ref_balance) + ' em ' + esc(dt(r.ref_at)) + (r.topups_since ? ' · + ' + brl(r.topups_since) + ' recargas' : '') + (r.cost_since_ref ? ' · − ' + brl(r.cost_since_ref) + ' gastos' : '') + '</div>' : '';
     return '<tr class="bl-row" data-cid="' + r.cid + '">' +
-      '<td class="dm-strong">' + esc(r.name || '(sem nome)') + ' ' + srcTag + '<div class="small muted">' + esc(r.account) + '</div></td>' +
+      '<td class="dm-strong">' + esc(r.name || '(sem nome)') + srcTag + '<div class="small muted">' + esc(r.account) + '</div></td>' +
       '<td class="num">' + est + detail + '</td>' +
       '<td class="num">' + brl(r.min) + '</td>' +
       '<td class="num">' + (r.avg_daily ? brl(r.avg_daily) + '/dia' : '—') + (r.days_left === null ? '' : '<div class="small muted">dura ~' + U.fmt(r.days_left, 1) + ' dia(s)</div>') + '</td>' +
@@ -95,16 +99,16 @@
     var on = rows.filter(function (r) { return r.enabled; });
     var low = on.filter(function (r) { return r.status.level === 'warning'; }).length;
     var zero = on.filter(function (r) { return r.status.level === 'danger'; }).length;
-    var noref = on.filter(function (r) { return r.ref_balance === null; }).length;
+    var noref = on.filter(function (r) { return r.estimated === null; }).length;
     host.innerHTML =
-      '<div class="kb-head"><div><h1 class="kb-h1">Saldos das contas</h1><p class="muted">O Google não informa o saldo pré-pago por script. O valor abaixo é estimado: saldo informado + recargas registradas − custo desde então, atualizado de hora em hora pelo script de cada conta.</p></div></div>' +
+      '<div class="kb-head"><div><h1 class="kb-h1">Saldos das contas</h1><p class="muted">Nas contas marcadas como <b>lido no Google Ads</b>, o saldo e os créditos vêm direto do Google, de hora em hora. Nas demais, o valor é estimado: saldo informado + recargas registradas − custo desde então.</p></div></div>' +
       '<div class="dm-grid stats">' +
       stat('Contas monitoradas', String(on.length), 'background:var(--brand-navy);color:var(--brand-yellow)', rows.length > on.length ? (rows.length - on.length) + ' desligada(s)' : '') +
       stat('Abaixo do mínimo', String(low), 'background:var(--warning-subtle);color:var(--warning-text)', '') +
       stat('Zeradas', String(zero), 'background:var(--danger-subtle);color:var(--danger-text)', '') +
       stat('Sem saldo informado', String(noref), 'background:var(--info-subtle);color:var(--info-text)', noref ? 'clique em "Saldo atual"' : '') +
       '</div>' +
-      '<div class="dm-card"><div class="dm-card-body tight"><div class="table-wrap"><table class="dm-table bl-table"><thead><tr><th>Cliente</th><th class="num">Saldo estimado</th><th class="num">Mínimo</th><th class="num">Ritmo</th><th>Última leitura</th><th>Situação</th><th></th></tr></thead><tbody>' +
+      '<div class="dm-card"><div class="dm-card-body tight"><div class="table-wrap"><table class="dm-table bl-table"><thead><tr><th>Cliente</th><th class="num">Saldo</th><th class="num">Mínimo</th><th class="num">Ritmo</th><th>Última leitura</th><th>Situação</th><th></th></tr></thead><tbody>' +
       (rows.length ? rows.map(row).join('') : '<tr><td colspan="7" class="muted">Nenhuma conta ainda. Adicione abaixo ou rode o script em uma conta: ela aparece aqui sozinha.</td></tr>') +
       '</tbody></table></div></div></div>' +
       '<p class="kb-status small muted" role="status" aria-live="polite"></p>' +
@@ -148,6 +152,11 @@
   }
 
   host.addEventListener('change', function (ev) {
+    if (ev.target.classList.contains('bl-forma')) {
+      var s = ev.target;
+      U.api('POST', 'balances/' + s.getAttribute('data-cid') + '/topups/' + s.getAttribute('data-i') + '/forma', { method: s.value }).then(function (v) { put(v); status('Forma de pagamento salva.'); }).catch(fail);
+      return;
+    }
     if (ev.target.name !== 'mode') { return; }
     var f = ev.target.form, m = ev.target.value;
     f.querySelector('.bl-wa-evolution').hidden = m !== 'evolution';
@@ -229,8 +238,8 @@
     ev.preventDefault();
     var kind = f.getAttribute('data-form'), cid = f.getAttribute('data-cid'), E = f.elements, req;
     if (kind === 'ref') { req = U.api('POST', 'balances/' + cid + '/reference', { amount: E.amount.value, at: E.at.value }); }
-    else if (kind === 'topup') { req = U.api('POST', 'balances/' + cid + '/topups', { amount: E.amount.value, at: E.at.value, note: E.note.value }); }
-    else if (kind === 'cfg') { req = U.api('POST', 'balances', { cid: cid, name: E.name.value, min: E.min.value, min_days: E.min_days.value, email: E.email.value, enabled: E.enabled.checked }); }
+    else if (kind === 'topup') { req = U.api('POST', 'balances/' + cid + '/topups', { amount: E.amount.value, at: E.at.value, note: E.note.value, method: E.method.value }); }
+    else if (kind === 'cfg') { req = U.api('POST', 'balances', { cid: cid, name: E.name.value, min: E.min.value, min_days: E.min_days.value, email: E.email.value, pay_method: E.pay_method.value, enabled: E.enabled.checked }); }
     else if (kind === 'add') { req = U.api('POST', 'balances', { cid: E.cid.value, name: E.name.value }); }
     else if (kind === 'wa') {
       var wb = f.querySelector('button[type=submit]'); busy(wb);

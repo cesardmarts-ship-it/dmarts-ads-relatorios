@@ -18,11 +18,15 @@
   }
   function busy(btn, txt) { btn.disabled = true; btn.textContent = txt; }
 
+  // Pausa por conta (tela Pausas)
+  function pauseFor(account) { var p = (CFG.pauses || {})[String(account || '').replace(/\D/g, '')]; return p && p.status === 'pausada' ? p : null; }
+
   // ---------- lista ----------
   function list() {
     var acc = CFG.accounts || [];
     var cards = acc.map(function (a) {
-      var t = (a.totals || {}).current || {}, st = a.status || {}, b = a.balance;
+      var t = (a.totals || {}).current || {}, st = a.status || {}, b = a.balance, pz = pauseFor(a.account);
+      if (pz) { st = { level: 'light', label: '⏸ ' + pz.label }; }
       var fill = a.profile_fill || [0, 1], pc = Math.round(fill[0] / fill[1] * 100);
       return '<a class="dm-card ac-card" href="' + esc(UI.fichaUrl(a.client)) + '">' +
         '<div class="ac-head"><div><h5>' + esc(a.client) + '</h5><p class="small muted">' + esc(a.segmento || 'Ramo não informado') + (a.account ? ' · ' + esc(a.account) : '') + '</p></div>' +
@@ -163,7 +167,8 @@
   function ficha() {
     var F = CFG.ficha, p = F.profile, c = F.report;
     var cc = c || { name: F.client, account: p.account };
-    var st = c && c.status ? c.status : null;
+    var st = c && c.status ? c.status : null, pz = pauseFor(cc.account);
+    if (pz) { st = { level: 'warning', label: '⏸ ' + pz.label }; }
     var a = c && c.totals ? c.totals.current || {} : null, b = c && c.totals ? c.totals.previous || {} : {};
     var fields = Object.keys(FIELDS).map(function (k) { return fieldInput(k, FIELDS[k], p.fields[k]); }).join('');
     var html = '<p class="small"><a href="' + esc(CFG.contasUrl) + '">← Todas as contas</a></p>' +

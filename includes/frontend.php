@@ -35,7 +35,7 @@ function dmads_app_url( $args = array() ) {
 function dmads_current_view() {
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- só navegação.
 	$v = isset( $_GET['tela'] ) ? sanitize_key( wp_unslash( $_GET['tela'] ) ) : 'relatorios';
-	return in_array( $v, array( 'relatorios', 'contas', 'kanban', 'saldos', 'historico', 'cliques' ), true ) ? $v : 'relatorios';
+	return in_array( $v, array( 'relatorios', 'contas', 'kanban', 'saldos', 'historico', 'cliques', 'visitas', 'ia', 'pausas' ), true ) ? $v : 'relatorios';
 }
 
 /** Nomes de clientes conhecidos: do relatório mais recente e dos cartões existentes. */
@@ -137,6 +137,16 @@ function dmads_script_config( $view, $report ) {
 		$extra['googleDaily'] = (object) $gconv;
 		$extra['reportDate']  = $latest ? $latest['date'] : '';
 	}
+	if ( 'visitas' === $view ) {
+		$extra += dmads_visit_screen_config();
+	}
+	if ( 'ia' === $view ) {
+		$extra += dmads_ia_screen_config();
+	}
+	if ( 'pausas' === $view ) {
+		$extra += dmads_pause_screen_config();
+	}
+	$extra['pauses'] = (object) dmads_pauses_map();
 	if ( 'historico' === $view ) {
 		$extra['events'] = dmads_events_list( array( 'since' => wp_date( 'Y-m-d', time() - 365 * DAY_IN_SECONDS ), 'limit' => 1000 ) );
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- só filtro de exibição.
@@ -233,6 +243,9 @@ function dmads_render_app() {
 		'historico'  => 'Histórico',
 		'contas'     => 'Contas',
 		'cliques'    => 'Cliques dos sites',
+		'visitas'    => 'Inteligência de Visitas',
+		'ia'         => 'IAs',
+		'pausas'     => 'Pausas',
 	);
 	?><!doctype html>
 <html lang="pt-BR">
@@ -253,14 +266,13 @@ function dmads_render_app() {
 				<span class="logo-plate"><img src="<?php echo esc_url( DMADS_URL . 'assets/logo-dmarts.png' ); ?>" alt="DM Arts" height="34"></span>
 				<span class="brand-text">Ads</span>
 			</a>
-			<button class="nav-toggle" type="button" aria-expanded="false" aria-controls="dmads-nav" aria-label="Abrir menu">
-				<svg class="dm-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
-			</button>
-			<nav class="appnav" id="dmads-nav">
+			<nav class="appnav" id="dmads-nav" aria-label="Menu principal">
 				<a class="navlink<?php echo 'relatorios' === $view ? ' active' : ''; ?>" href="<?php echo esc_url( dmads_app_url() ); ?>"<?php echo 'relatorios' === $view ? ' aria-current="page"' : ''; ?>>
 					<svg class="dm-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg> Relatórios</a>
 				<a class="navlink<?php echo 'contas' === $view ? ' active' : ''; ?>" href="<?php echo esc_url( dmads_app_url( array( 'tela' => 'contas' ) ) ); ?>"<?php echo 'contas' === $view ? ' aria-current="page"' : ''; ?>>
 					<svg class="dm-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg> Contas</a>
+				<a class="navlink<?php echo 'visitas' === $view ? ' active' : ''; ?>" href="<?php echo esc_url( dmads_app_url( array( 'tela' => 'visitas' ) ) ); ?>"<?php echo 'visitas' === $view ? ' aria-current="page"' : ''; ?>>
+					<svg class="dm-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 15l2.5 2.5L16 13"/></svg> Visitas</a>
 				<a class="navlink<?php echo 'kanban' === $view ? ' active' : ''; ?>" href="<?php echo esc_url( dmads_app_url( array( 'tela' => 'kanban' ) ) ); ?>"<?php echo 'kanban' === $view ? ' aria-current="page"' : ''; ?>>
 					<svg class="dm-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="10" rx="1.5"/><rect x="17" y="4" width="4" height="13" rx="1.5"/></svg> Kanban</a>
 				<a class="navlink<?php echo 'saldos' === $view ? ' active' : ''; ?>" href="<?php echo esc_url( dmads_app_url( array( 'tela' => 'saldos' ) ) ); ?>"<?php echo 'saldos' === $view ? ' aria-current="page"' : ''; ?>>
@@ -275,8 +287,6 @@ function dmads_render_app() {
 						echo ' <span class="nav-count">' . (int) $low . '</span>';
 					}
 					?></a>
-				<a class="navlink<?php echo 'cliques' === $view ? ' active' : ''; ?>" href="<?php echo esc_url( dmads_app_url( array( 'tela' => 'cliques' ) ) ); ?>"<?php echo 'cliques' === $view ? ' aria-current="page"' : ''; ?>>
-					<svg class="dm-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v3M3 9h3M5 5l2 2M12 12l8 3-3 2-2 3z"/></svg> Cliques</a>
 				<a class="navlink<?php echo 'historico' === $view ? ' active' : ''; ?>" href="<?php echo esc_url( dmads_app_url( array( 'tela' => 'historico' ) ) ); ?>"<?php echo 'historico' === $view ? ' aria-current="page"' : ''; ?>>
 					<svg class="dm-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg> Histórico</a>
 				<button type="button" class="navbtn nav-register" data-register="1">+ Registrar</button>
@@ -292,11 +302,38 @@ function dmads_render_app() {
 						</select>
 					</form>
 				<?php endif; ?>
-				<button class="navbtn" id="dmads-theme" type="button">Tema escuro</button>
-				<a class="navbtn" href="<?php echo esc_url( admin_url( 'admin.php?page=dmads' ) ); ?>" title="Abrir no wp-admin">wp-admin</a>
-				<span class="nav-user" title="<?php echo esc_attr( $user->user_email ); ?>"><?php echo esc_html( $user->display_name ); ?></span>
-				<a class="navbtn navbtn-out" href="<?php echo esc_url( wp_logout_url( dmads_app_url() ) ); ?>">Sair</a>
 			</nav>
+			<?php
+			$more      = array(
+				'pausas'  => array( 'Pausas', '<circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/>' ),
+				'cliques' => array( 'Cliques dos sites', '<path d="M9 3v3M3 9h3M5 5l2 2M12 12l8 3-3 2-2 3z"/>' ),
+				'ia'      => array( 'IAs', '<rect x="5" y="7" width="14" height="12" rx="3"/><path d="M12 3v4M9 12h.01M15 12h.01M9 16h6M2 12h3M19 12h3"/>' ),
+			);
+			$in_more   = isset( $more[ $view ] );
+			$n_paused  = count( array_filter( dmads_pauses_map(), function ( $p ) {
+				return 'pausada' === $p['status'];
+			} ) );
+			?>
+			<div class="nav-more">
+				<button type="button" class="nav-more-btn<?php echo $in_more ? ' active' : ''; ?>" aria-expanded="false" aria-controls="dmads-more" title="Mais opções">
+					<svg class="dm-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
+					<span class="nav-more-txt"><?php echo $in_more ? esc_html( $more[ $view ][0] ) : 'Mais'; ?></span>
+					<?php if ( $n_paused ) : ?><span class="nav-count nav-count-light" title="Contas pausadas"><?php echo (int) $n_paused; ?></span><?php endif; ?>
+				</button>
+				<div class="nav-more-menu" id="dmads-more" hidden>
+					<?php foreach ( $more as $k => $m ) : ?>
+						<a class="more-item<?php echo $view === $k ? ' active' : ''; ?>" href="<?php echo esc_url( dmads_app_url( array( 'tela' => $k ) ) ); ?>"<?php echo $view === $k ? ' aria-current="page"' : ''; ?>>
+							<svg class="dm-i" viewBox="0 0 24 24" aria-hidden="true"><?php echo $m[1]; // phpcs:ignore WordPress.Security.EscapeOutput -- SVG fixo. ?></svg> <?php echo esc_html( $m[0] ); ?>
+							<?php if ( 'pausas' === $k && $n_paused ) : ?><span class="more-note"><?php echo (int) $n_paused; ?> pausada<?php echo $n_paused > 1 ? 's' : ''; ?></span><?php endif; ?></a>
+					<?php endforeach; ?>
+					<hr>
+					<button type="button" class="more-item" id="dmads-theme">Tema escuro</button>
+					<a class="more-item" href="<?php echo esc_url( admin_url( 'admin.php?page=dmads' ) ); ?>">wp-admin</a>
+					<hr>
+					<span class="more-user" title="<?php echo esc_attr( $user->user_email ); ?>"><?php echo esc_html( $user->display_name ); ?></span>
+					<a class="more-item more-out" href="<?php echo esc_url( wp_logout_url( dmads_app_url() ) ); ?>">Sair</a>
+				</div>
+			</div>
 		</div>
 	</header>
 
@@ -311,6 +348,12 @@ function dmads_render_app() {
 			<div id="dmads-contas"></div>
 		<?php elseif ( 'cliques' === $view ) : ?>
 			<div id="dmads-cliques"></div>
+		<?php elseif ( 'visitas' === $view ) : ?>
+			<div id="dmads-visitas"></div>
+		<?php elseif ( 'ia' === $view ) : ?>
+			<div id="dmads-ia"></div>
+		<?php elseif ( 'pausas' === $view ) : ?>
+			<div id="dmads-pausas"></div>
 		<?php elseif ( $report ) : ?>
 			<?php if ( ! empty( $report['period']['current'] ) ) : ?>
 				<p class="period muted small">Período: <?php echo esc_html( $report['period']['current'] ); ?> · comparado com <?php echo esc_html( isset( $report['period']['previous'] ) ? $report['period']['previous'] : '' ); ?></p>
@@ -335,6 +378,12 @@ function dmads_render_app() {
 <script src="<?php echo esc_url( DMADS_URL . 'assets/contas.js?ver=' . $ver ); ?>"></script>
 <?php elseif ( 'cliques' === $view ) : ?>
 <script src="<?php echo esc_url( DMADS_URL . 'assets/cliques.js?ver=' . $ver ); ?>"></script>
+<?php elseif ( 'visitas' === $view ) : ?>
+<script src="<?php echo esc_url( DMADS_URL . 'assets/visitas.js?ver=' . $ver ); ?>"></script>
+<?php elseif ( 'ia' === $view ) : ?>
+<script src="<?php echo esc_url( DMADS_URL . 'assets/ia.js?ver=' . $ver ); ?>"></script>
+<?php elseif ( 'pausas' === $view ) : ?>
+<script src="<?php echo esc_url( DMADS_URL . 'assets/pausas.js?ver=' . $ver ); ?>"></script>
 <?php endif; ?>
 </body>
 </html>

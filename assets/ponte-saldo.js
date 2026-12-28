@@ -46,18 +46,24 @@ function processar(id) {
     return; // o painel vai mostrar "sem leitura há mais de 3 h"
   }
 
-  var days = {}, hours = {};
+  var days = {}, hours = {}, google = { limite: null, gasto: null, creditos: [], tz: tz };
   for (var r = 7; r < v.length; r++) {
     var tipo = v[r][0], data = v[r][1] instanceof Date ? Utilities.formatDate(v[r][1], tz, 'yyyy-MM-dd') : String(v[r][1]);
     var custo = Number(v[r][3]) || 0;
+    if (tipo === 'google_limite') { google.limite = custo; }
+    if (tipo === 'google_gasto') { google.gasto = custo; }
+    if (tipo === 'google_erro') { google.erro = String(v[r][1]); }
+    if (tipo === 'credito') {
+      google.creditos.push({ id: String(v[r][2]), valor: custo, em: v[r][1] instanceof Date ? Utilities.formatDate(v[r][1], tz, 'yyyy-MM-dd HH:mm:ss') : String(v[r][1]) });
+    }
     if (tipo === 'dia') { days[data] = (days[data] || 0) + custo; }
     if (tipo === 'hora') { hours[data] = hours[data] || {}; hours[data][Number(v[r][2])] = custo; }
   }
 
   var cfg = call('get', 'config?customer_id=' + meta.customer_id + '&name=' + encodeURIComponent(meta.conta));
-  if (!cfg.enabled) { Logger.log(meta.conta + ': alerta desligado ou sem saldo informado no painel.'); return; }
+  if (!cfg.enabled && !(cfg.google && google.limite !== null)) { Logger.log(meta.conta + ': alerta desligado ou sem saldo informado no painel.'); return; }
 
-  var ref = new Date(cfg.ref_iso);
+  var ref = cfg.ref_iso ? new Date(cfg.ref_iso) : new Date();
   var refDate = Utilities.formatDate(ref, tz, 'yyyy-MM-dd');
   var refHour = Number(Utilities.formatDate(ref, tz, 'H'));
   var today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
@@ -81,9 +87,10 @@ function processar(id) {
     cost_since_ref: Math.round(cost * 100) / 100,
     avg_daily: Math.round(last7 / 7 * 100) / 100,
     cost_today: Math.round((days[today] || 0) * 100) / 100,
-    currency: meta.moeda || 'BRL'
+    currency: meta.moeda || 'BRL',
+    google: google.limite !== null || google.erro ? google : null
   });
-  Logger.log(meta.conta + ': saldo estimado ' + rep.estimated + ' (' + rep.status.label + ')');
+  Logger.log(meta.conta + ': saldo ' + (rep.source === 'google' ? 'do Google ' : 'estimado ') + rep.estimated + ' (' + rep.status.label + ')');
   if (rep.alert && rep.alert.to) {
     MailApp.sendEmail({ to: rep.alert.to, subject: rep.alert.subject, htmlBody: rep.alert.html });
   }

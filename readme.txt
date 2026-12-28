@@ -49,6 +49,31 @@ Ative "Ativar atualizações automáticas" em Plugins para instalar sozinho, ou 
 
 == Changelog ==
 
+= 1.12.0 =
+* Saldos: em conta pré-paga, o saldo passa a ser lido no próprio Google Ads, e os créditos feitos pelo cliente entram sozinhos com data e valor (script de saldo versão 3, ou motor e ponte atualizados).
+* Forma de pagamento nas recargas, com uma forma habitual por conta (o Google não informa esse dado).
+* Crédito já registrado à mão não é contado duas vezes.
+
+= 1.11.2 =
+* Pausas: cada conta aceita várias pausas agendadas (ex.: Natal e Ano Novo), que rodam em sequência. Cada uma pode ser alterada ou cancelada; períodos que se cruzam são recusados. As pausas já cadastradas continuam valendo.
+
+= 1.11.1 =
+* Menu do topo de volta na barra (sem o botão ☰): Relatórios, Contas, Visitas, Kanban, Saldos e Histórico. Pausas, Cliques dos sites, IAs, tema, wp-admin e Sair ficam no botão "Mais" do canto superior direito.
+* Ficha da conta e lista de contas mostram "Pausada até …" quando a conta está pausada.
+
+= 1.11.0 =
+* Nova tela Pausas: pausar e reativar a conta na hora ou agendar pausa e retorno (data e hora). Conta pausada não gera alerta de saldo nem de relatório e aparece como "Pausada até …".
+* Opcional por conta: "Pausar e reativar também no Google Ads". O script de alerta de saldo (versão 2) pausa as campanhas ativas com o rótulo "DMADS pausa" e, no retorno, reativa só essas.
+* Pausas e retornos entram no Histórico; o agente e as IAs recebem a situação de pausa da conta.
+
+= 1.10.1 =
+* IAs: "agendadas sem clique" passa a contar só visitas sem código de clique do anúncio (antes contava também as importadas sem o evento de clique).
+
+= 1.10.0 =
+* Nova tela "IAs": chaves só de leitura para GPT, Gemini e outras IAs (gerar, desligar, apagar; o painel guarda só o hash).
+* Consultas em /wp-json/dmarts-ads/v1/ia/: contas, resumo, ranking (campanha, grupo, termo, canal), semanas e histórico. Sem dados pessoais de clientes. Limite de 300 consultas por hora por chave.
+* Esquema OpenAPI em /ia/openapi para importar nas Ações do GPT personalizado. Cabeçalho da chave: X-DMADS-IA.
+
 = 1.8.4 =
 * Versão para celular em todas as telas: números em 2 colunas, alertas com o texto em largura total e os botões embaixo, Kanban deslizando uma coluna por vez, tabelas que rolam para o lado com a primeira coluna fixa, Saldos em cartões, sugestões sem estourar a largura.
 * Topo: menu compacto no notebook e botão de menu até 1320 px (antes o topo passava da tela).

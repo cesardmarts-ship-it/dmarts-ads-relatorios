@@ -263,9 +263,17 @@ function dmads_profile_for_agent( $client ) {
 			$camps[] = array( 'campaign' => $c['name'], 'intent' => $intent, 'updated_at' => isset( $c['updated_at'] ) ? $c['updated_at'] : '' );
 		}
 	}
+	$pausa = null;
+	if ( function_exists( 'dmads_pause_state' ) && '' !== dmads_cid( $p['account'] ) ) {
+		$ps = dmads_pause_state( $p['account'] );
+		if ( 'ativa' !== $ps['status'] ) {
+			$pausa = array( 'situacao' => $ps['label'], 'inicio' => $ps['inicio'], 'fim' => $ps['fim'], 'motivo' => $ps['motivo'], 'aviso' => 'Conta pausada de propósito pelo César: queda de custo, cliques e conversões no período é esperada. Não trate como problema nem gere alerta.' );
+		}
+	}
 	return array(
 		'client'     => $p['client'],
 		'account'    => $p['account'],
+		'pausa'      => $pausa,
 		'context'    => $filled,
 		'notes'      => $p['notes'],
 		'campaigns'  => $camps,
@@ -418,6 +426,7 @@ function dmads_accounts_overview() {
 			'profile_fill' => array( $filled, count( $prof['fields'] ) ),
 			'notes'        => count( $prof['notes'] ),
 			'segmento'     => $prof['fields']['segmento'],
+			'pause'        => function_exists( 'dmads_pause_state' ) && 10 === strlen( $cid ) ? dmads_pause_state( $cid )['label'] : 'Ativa',
 		);
 	}
 	return $out;

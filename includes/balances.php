@@ -2,7 +2,8 @@
 /**
  * Alerta de saldo (contas pré-pagas).
  *
- * O Google Ads não expõe o saldo pré-pago por script nem pela API. O saldo é estimado assim:
+ * Com o script versão 3, o saldo vem do próprio Google (limite do orçamento da conta − valor veiculado) e as
+ * recargas entram sozinhas. Sem essa leitura (script antigo ou conta pós-paga), o saldo é estimado assim:
  *   saldo informado (referência) + recargas registradas depois dela − custo desde a referência.
  * O custo vem do script "Alerta de saldo", que roda de hora em hora em cada conta e conversa com
  * os endpoints /balance/* abaixo usando um token. A decisão de alertar fica aqui no PHP, para poder
@@ -82,12 +83,13 @@ function dmads_balance_defaults( $cid, $name ) {
 		'email'         => '',
 		'ref_balance'   => null,
 		'ref_at'        => '',
-		'ref_source'    => '',
-		'gio_connected' => false,
-		'gio_last_sync' => '',
 		'topups'        => array(),
 		'last'          => array(),
 		'last_alert'    => array(),
+		'google'        => array(),
+		'gids_off'      => array(),
+		'pay_method'    => '',
+		'gio_connected' => false,
 	);
 }
 
@@ -128,12 +130,24 @@ function dmads_balance_view( $acc ) {
 	$cost      = $last_ok ? (float) $last['cost_since_ref'] : 0.0;
 	$topups    = $has_ref ? dmads_balance_topups_since_ref( $acc ) : 0.0;
 	$estimated = $has_ref ? round( (float) $acc['ref_balance'] + $topups - $cost, 2 ) : null;
+	$google    = dmads_balance_google_ok( $acc );
+	if ( $google ) {
+		$estimated = (float) $acc['google']['limit'] - (float) $acc['google']['served'];
+		foreach ( (array) $acc['topups'] as $t ) { // recarga registrada à mão depois da última leitura
+			if ( empty( $t['gid'] ) && strcmp( (string) $t['at'], (string) $acc['google']['at'] ) > 0 ) {
+				$estimated += (float) $t['amount'];
+			}
+		}
+		$estimated = round( $estimated, 2 );
+	}
 	$avg       = isset( $last['avg_daily'] ) ? (float) $last['avg_daily'] : 0.0;
 	$days      = ( null !== $estimated && $avg > 0 ) ? round( max( 0, $estimated ) / $avg, 1 ) : null;
 
 	if ( ! $acc['enabled'] ) {
 		$status = array( 'level' => 'light', 'label' => 'Desligado' );
-	} elseif ( ! $has_ref ) {
+	} elseif ( function_exists( 'dmads_pause_is_paused' ) && dmads_pause_is_paused( $acc['cid'] ) ) {
+		$status = array( 'level' => 'light', 'label' => 'Pausada' ); // conta pausada: não alerta saldo
+	} elseif ( null === $estimated ) {
 		$status = array( 'level' => 'info', 'label' => 'Informe o saldo' );
 	} elseif ( $estimated <= 0 ) {
 		$status = array( 'level' => 'danger', 'label' => 'Zerado' );
@@ -155,13 +169,14 @@ function dmads_balance_view( $acc ) {
 		'email'          => $acc['email'],
 		'ref_balance'    => $has_ref ? (float) $acc['ref_balance'] : null,
 		'ref_at'         => $acc['ref_at'],
-		'ref_source'     => isset( $acc['ref_source'] ) ? (string) $acc['ref_source'] : '',
-		'gio_connected'  => ! empty( $acc['gio_connected'] ),
-		'gio_last_sync'  => isset( $acc['gio_last_sync'] ) ? (string) $acc['gio_last_sync'] : '',
 		'topups'         => array_values( (array) $acc['topups'] ),
 		'topups_since'   => $topups,
 		'cost_since_ref' => $cost,
 		'estimated'      => $estimated,
+		'source'         => $google ? 'google' : 'estimado',
+		'pay_method'     => $acc['pay_method'],
+		'gio_connected'  => ! empty( $acc['gio_connected'] ),
+		'google_at'      => $google && isset( $acc['google']['at'] ) ? (string) $acc['google']['at'] : '',
 		'avg_daily'      => $avg,
 		'cost_today'     => isset( $last['cost_today'] ) ? (float) $last['cost_today'] : null,
 		'days_left'      => $days,
@@ -226,6 +241,9 @@ function dmads_balance_upsert( $f ) {
 	if ( isset( $f['name'] ) && '' !== trim( $f['name'] ) ) {
 		$acc['name'] = sanitize_text_field( $f['name'] );
 	}
+	if ( isset( $f['pay_method'] ) ) {
+		$acc['pay_method'] = dmads_pay_method( $f['pay_method'] );
+	}
 	if ( isset( $f['enabled'] ) ) {
 		$acc['enabled'] = (bool) $f['enabled'];
 	}
@@ -248,7 +266,7 @@ function dmads_balance_upsert( $f ) {
 	return dmads_balance_view( dmads_balance_put( $acc ) );
 }
 
-function dmads_balance_set_reference( $cid, $amount, $at, $source = '' ) {
+function dmads_balance_set_reference( $cid, $amount, $at ) {
 	$acc = dmads_balance_require( $cid );
 	if ( is_wp_error( $acc ) ) {
 		return $acc;
@@ -261,12 +279,6 @@ function dmads_balance_set_reference( $cid, $amount, $at, $source = '' ) {
 	$acc['ref_balance'] = $n;
 	$acc['ref_at']      = $at;
 	$acc['last_alert']  = array();
-	if ( '' !== $source ) {
-		$acc['ref_source'] = sanitize_key( $source );
-		if ( 'gio' === $acc['ref_source'] ) {
-			$acc['gio_last_sync'] = $at;
-		}
-	}
 	// Recargas anteriores à referência já estão no saldo informado.
 	$acc['topups'] = array_values( array_filter( (array) $acc['topups'], function ( $t ) use ( $at ) {
 		return strcmp( (string) $t['at'], $at ) >= 0;
@@ -274,16 +286,7 @@ function dmads_balance_set_reference( $cid, $amount, $at, $source = '' ) {
 	return dmads_balance_view( dmads_balance_put( $acc ) );
 }
 
-function dmads_balance_set_gio_connected( $cid, $connected ) {
-	$acc = dmads_balance_require( $cid );
-	if ( is_wp_error( $acc ) ) {
-		return $acc;
-	}
-	$acc['gio_connected'] = (bool) $connected;
-	return dmads_balance_view( dmads_balance_put( $acc ) );
-}
-
-function dmads_balance_add_topup( $cid, $amount, $at, $note = '' ) {
+function dmads_balance_add_topup( $cid, $amount, $at, $note = '', $method = '' ) {
 	$acc = dmads_balance_require( $cid );
 	if ( is_wp_error( $acc ) ) {
 		return $acc;
@@ -293,10 +296,17 @@ function dmads_balance_add_topup( $cid, $amount, $at, $note = '' ) {
 	if ( null === $n || $n <= 0 || null === $at ) {
 		return new WP_Error( 'dmads_balance_topup', 'Informe o valor da recarga e a data/hora.', array( 'status' => 400 ) );
 	}
+	if ( dmads_balance_google_ok( $acc ) ) {
+		$i = dmads_balance_find_topup( $acc, $n, $at, true );
+		if ( null !== $i ) {
+			return new WP_Error( 'dmads_balance_topup_dup', 'Este crédito já entrou sozinho pelo Google em ' . dmads_fmt_datetime( $acc['topups'][ $i ]['at'] ) . '. Se for outro, ele também vai entrar sozinho na próxima leitura.', array( 'status' => 409 ) );
+		}
+	}
 	$topup             = array(
 		'amount' => $n,
 		'at'     => $at,
 		'note'   => sanitize_text_field( $note ),
+		'method' => dmads_pay_method( $method ),
 	);
 	$acc['topups'][]   = $topup;
 	$acc['last_alert'] = array();
@@ -314,8 +324,127 @@ function dmads_balance_remove_topup( $cid, $index ) {
 	if ( ! isset( $acc['topups'][ $index ] ) ) {
 		return new WP_Error( 'dmads_balance_topup_404', 'Recarga não encontrada.', array( 'status' => 404 ) );
 	}
+	if ( ! empty( $acc['topups'][ $index ]['gid'] ) ) {
+		$acc['gids_off'][] = (string) $acc['topups'][ $index ]['gid']; // para não voltar na próxima leitura
+	}
 	array_splice( $acc['topups'], $index, 1 );
 	return dmads_balance_view( dmads_balance_put( $acc ) );
+}
+
+/* ---------------------------------------------------------------------
+ * Saldo e créditos informados pelo Google (script versão 3)
+ * ------------------------------------------------------------------ */
+
+function dmads_pay_methods() {
+	return array( 'PIX', 'Boleto', 'Cartão', 'Transferência', 'Outro' );
+}
+
+function dmads_pay_method( $v ) {
+	$v = sanitize_text_field( (string) $v );
+	return in_array( $v, dmads_pay_methods(), true ) ? $v : '';
+}
+
+/** O saldo do Google só vale se foi lido depois do último saldo informado à mão. */
+function dmads_balance_google_ok( $acc ) {
+	$g = isset( $acc['google'] ) ? (array) $acc['google'] : array();
+	return isset( $g['limit'], $g['served'], $g['at'] ) && strcmp( (string) $g['at'], (string) $acc['ref_at'] ) >= 0;
+}
+
+/** Procura uma recarga de mesmo valor com até 4 dias de diferença. $auto: já ligada (ou não) a um crédito do Google. */
+function dmads_balance_find_topup( $acc, $amount, $at, $auto, $days = 4 ) {
+	$best = null;
+	$near = $days * DAY_IN_SECONDS + 1;
+	foreach ( (array) $acc['topups'] as $i => $t ) {
+		if ( empty( $t['gid'] ) === $auto || abs( (float) $t['amount'] - $amount ) > 0.009 ) {
+			continue;
+		}
+		$d = abs( strtotime( $t['at'] ) - strtotime( $at ) );
+		if ( $d < $near ) {
+			$near = $d;
+			$best = $i;
+		}
+	}
+	return $best;
+}
+
+/**
+ * Guarda o saldo lido no Google e registra os créditos novos. Não grava: devolve a conta e as recargas criadas.
+ *
+ * @return array {0: conta, 1: recargas novas}
+ */
+function dmads_balance_apply_google( $acc, $g ) {
+	$new = array();
+	if ( ! is_array( $g ) || ! isset( $g['limite'], $g['gasto'] ) || ! is_numeric( $g['limite'] ) || ! is_numeric( $g['gasto'] ) ) {
+		$acc['google'] = array(); // conta pós-paga, leitura com erro ou script antigo: volta para o cálculo estimado
+		return array( $acc, $new );
+	}
+	$acc['google'] = array(
+		'limit'  => round( (float) $g['limite'], 2 ),
+		'served' => round( (float) $g['gasto'], 2 ),
+		'at'     => dmads_now_local(),
+	);
+	try {
+		$tz = new DateTimeZone( isset( $g['tz'] ) && is_string( $g['tz'] ) && '' !== $g['tz'] ? $g['tz'] : wp_timezone_string() );
+	} catch ( Exception $e ) {
+		$tz = wp_timezone();
+	}
+	$todo = array();
+	foreach ( array_slice( isset( $g['creditos'] ) ? (array) $g['creditos'] : array(), -200 ) as $c ) {
+		$gid    = preg_replace( '/\D/', '', isset( $c['id'] ) ? (string) $c['id'] : '' );
+		$amount = isset( $c['valor'] ) ? round( (float) $c['valor'], 2 ) : 0;
+		$dt     = isset( $c['em'] ) ? date_create_immutable( (string) $c['em'], $tz ) : false;
+		if ( '' === $gid || $amount <= 0 || ! $dt ) {
+			continue;
+		}
+		$at    = $dt->setTimezone( wp_timezone() )->format( 'Y-m-d H:i' );
+		$known = in_array( $gid, array_map( 'strval', (array) $acc['gids_off'] ), true )
+			|| in_array( $gid, array_map( 'strval', array_column( (array) $acc['topups'], 'gid' ) ), true );
+		if ( $known || ( '' !== $acc['ref_at'] && strcmp( $at, $acc['ref_at'] ) < 0 ) ) {
+			continue; // já registrado, removido à mão ou anterior ao saldo informado
+		}
+		$todo[ $gid ] = array( $amount, $at );
+	}
+	// Liga primeiro os pares mais próximos: já registrado à mão só é confirmado, sem contar duas vezes.
+	foreach ( array( 0.25, 1, 2, 4 ) as $days ) {
+		foreach ( $todo as $gid => $c ) {
+			$i = dmads_balance_find_topup( $acc, $c[0], $c[1], false, $days );
+			if ( null !== $i ) {
+				$acc['topups'][ $i ]['gid'] = (string) $gid;
+				unset( $todo[ $gid ] );
+			}
+		}
+	}
+	foreach ( $todo as $gid => $c ) {
+		$topup             = array(
+			'amount' => $c[0],
+			'at'     => $c[1],
+			'note'   => '',
+			'method' => $acc['pay_method'],
+			'gid'    => (string) $gid,
+		);
+		$acc['topups'][]   = $topup;
+		$acc['last_alert'] = array();
+		$new[]             = $topup;
+	}
+	usort( $acc['topups'], function ( $a, $b ) {
+		return strcmp( (string) $a['at'], (string) $b['at'] );
+	} );
+	return array( $acc, $new );
+}
+
+function dmads_balance_set_topup_method( $cid, $index, $method ) {
+	$acc = dmads_balance_require( $cid );
+	if ( is_wp_error( $acc ) ) {
+		return $acc;
+	}
+	$index = (int) $index;
+	if ( ! isset( $acc['topups'][ $index ] ) ) {
+		return new WP_Error( 'dmads_balance_topup_404', 'Recarga não encontrada.', array( 'status' => 404 ) );
+	}
+	$acc['topups'][ $index ]['method'] = dmads_pay_method( $method );
+	$view                              = dmads_balance_view( dmads_balance_put( $acc ) );
+	do_action( 'dmads_balance_topup_changed', $view, $acc['topups'][ $index ] );
+	return $view;
 }
 
 function dmads_balance_delete( $cid ) {
@@ -360,6 +489,7 @@ function dmads_balance_script_config( $cid, $name ) {
 		'enabled' => (bool) $acc['enabled'] && null !== $acc['ref_balance'] && '' !== $ref_iso,
 		'ref_iso' => $ref_iso,
 		'ref_at'  => $acc['ref_at'],
+		'google'  => (bool) $acc['enabled'],
 	);
 }
 
@@ -378,6 +508,7 @@ function dmads_balance_script_report( $data ) {
 		'currency'       => isset( $data['currency'] ) ? sanitize_text_field( $data['currency'] ) : 'BRL',
 		'checked_at'     => dmads_now_local(),
 	);
+	list( $acc, $new ) = dmads_balance_apply_google( $acc, isset( $data['google'] ) ? $data['google'] : null );
 	$view  = dmads_balance_view( $acc );
 	$alert = null;
 
@@ -399,8 +530,13 @@ function dmads_balance_script_report( $data ) {
 		$acc['last_alert'] = array();
 	}
 	dmads_balance_put( $acc );
+	foreach ( $new as $t ) {
+		do_action( 'dmads_balance_topup', $view, $t );
+	}
 
 	return array(
+		'source'    => $view['source'],
+		'creditos'  => count( $new ),
 		'status'    => $view['status'],
 		'estimated' => $view['estimated'],
 		'days_left' => $view['days_left'],
@@ -422,15 +558,23 @@ function dmads_balance_alert_message( $v, $level ) {
 		$subject = '[Saldo baixo] ' . $v['name'] . ' — ' . dmads_money_br( $v['estimated'] );
 		$head    = 'O saldo estimado ficou abaixo do mínimo configurado.';
 	}
+	$google = 'google' === $v['source'];
 	$rows = array(
 		'Cliente'                => $v['name'],
 		'Conta'                  => $v['account'],
-		'Saldo estimado'         => dmads_money_br( $v['estimated'] ),
+		( $google ? 'Saldo no Google' : 'Saldo estimado' ) => dmads_money_br( $v['estimated'] ),
 		'Mínimo configurado'     => dmads_money_br( $v['min'] ),
 		'Gasto médio por dia'    => dmads_money_br( $v['avg_daily'] ),
 		'Dura aproximadamente'   => null === $v['days_left'] ? '—' : number_format( $v['days_left'], 1, ',', '.' ) . ' dia(s)',
-		'Saldo informado em'     => dmads_fmt_datetime( $v['ref_at'] ) . ' (' . dmads_money_br( $v['ref_balance'] ) . ')',
 	);
+	if ( ! $google ) {
+		$rows['Saldo informado em'] = dmads_fmt_datetime( $v['ref_at'] ) . ' (' . dmads_money_br( $v['ref_balance'] ) . ')';
+	}
+	if ( $google ) {
+		$head = str_replace( 'O saldo estimado', 'O saldo', $head );
+	}
+	$todo = $google ? 'Quando o crédito entrar no Google Ads, o painel registra sozinho em até 1 hora.' : 'Depois de pagar, registre a recarga no painel para o cálculo continuar certo:';
+	$foot = $google ? 'Saldo lido no próprio Google Ads na última hora.' : 'Valor estimado: saldo informado + recargas registradas − custo desde então. Confira em Faturamento → Resumo.';
 	$html = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#161616">'
 		. '<p style="margin:0 0 12px"><strong>' . esc_html( $head ) . '</strong></p>'
 		. '<table cellpadding="6" style="border-collapse:collapse;border:1px solid #e9e9e9">';
@@ -438,9 +582,9 @@ function dmads_balance_alert_message( $v, $level ) {
 		$html .= '<tr><td style="border:1px solid #e9e9e9;color:#4b4b4b">' . esc_html( $k ) . '</td><td style="border:1px solid #e9e9e9"><strong>' . esc_html( $val ) . '</strong></td></tr>';
 	}
 	$html .= '</table>'
-		. '<p style="margin:14px 0 6px">Depois de pagar, registre a recarga no painel para o cálculo continuar certo:</p>'
+		. '<p style="margin:14px 0 6px">' . esc_html( $todo ) . '</p>'
 		. '<p style="margin:0 0 14px"><a href="' . esc_url( dmads_app_url( array( 'tela' => 'saldos' ) ) ) . '">Abrir Saldos no painel DM Arts</a></p>'
-		. '<p style="margin:0;color:#8b8b8b;font-size:12px">Valor estimado: saldo informado + recargas registradas − custo desde então. O Google não fornece o saldo pré-pago por script; confira em Faturamento → Resumo.</p></div>';
+		. '<p style="margin:0;color:#8b8b8b;font-size:12px">' . esc_html( $foot ) . '</p></div>';
 	return array(
 		'to'      => $to,
 		'subject' => $subject,
@@ -465,10 +609,10 @@ function dmads_balance_alert_text( $v, $level ) {
 	$days = null === $v['days_left'] ? '—' : number_format( $v['days_left'], 1, ',', '.' ) . ' dia(s)';
 	return $head . "\n"
 		. 'Conta: ' . $v['account'] . "\n"
-		. 'Saldo estimado: *' . dmads_money_br( $v['estimated'] ) . '*' . "\n"
+		. ( 'google' === $v['source'] ? 'Saldo no Google: *' : 'Saldo estimado: *' ) . dmads_money_br( $v['estimated'] ) . '*' . "\n"
 		. 'Mínimo: ' . dmads_money_br( $v['min'] ) . "\n"
 		. 'Gasto médio/dia: ' . dmads_money_br( $v['avg_daily'] ) . ' · dura ~' . $days . "\n"
-		. 'Depois de pagar, registre a recarga: ' . dmads_app_url( array( 'tela' => 'saldos' ) );
+		. ( 'google' === $v['source'] ? 'A recarga entra sozinha no painel em até 1 hora: ' : 'Depois de pagar, registre a recarga: ' ) . dmads_app_url( array( 'tela' => 'saldos' ) );
 }
 
 /** Configuração pública do WhatsApp (sem a chave). */
@@ -602,7 +746,13 @@ add_action( 'rest_api_init', function () {
 		'methods'             => WP_REST_Server::READABLE,
 		'permission_callback' => 'dmads_balance_token_ok',
 		'callback'            => function ( WP_REST_Request $r ) use ( $wrap ) {
-			return $wrap( dmads_balance_script_config( $r->get_param( 'customer_id' ), (string) $r->get_param( 'name' ) ) );
+			$res = dmads_balance_script_config( $r->get_param( 'customer_id' ), (string) $r->get_param( 'name' ) );
+			if ( ! is_wp_error( $res ) && function_exists( 'dmads_pause_for_script' ) ) {
+				$cid = dmads_cid( $r->get_param( 'customer_id' ) );
+				dmads_pause_seen( $cid, (int) $r->get_param( 'v' ) );
+				$res['pausa'] = dmads_pause_for_script( $cid );
+			}
+			return $wrap( $res );
 		},
 	) );
 	register_rest_route( 'dmarts-ads/v1', '/balance/report', array(
@@ -650,7 +800,15 @@ add_action( 'rest_api_init', function () {
 		'permission_callback' => $admin,
 		'callback'            => function ( WP_REST_Request $r ) use ( $wrap ) {
 			$p = (array) $r->get_json_params();
-			return $wrap( dmads_balance_add_topup( $r['cid'], isset( $p['amount'] ) ? $p['amount'] : null, isset( $p['at'] ) ? $p['at'] : '', isset( $p['note'] ) ? $p['note'] : '' ) );
+			return $wrap( dmads_balance_add_topup( $r['cid'], isset( $p['amount'] ) ? $p['amount'] : null, isset( $p['at'] ) ? $p['at'] : '', isset( $p['note'] ) ? $p['note'] : '', isset( $p['method'] ) ? $p['method'] : '' ) );
+		},
+	) );
+	register_rest_route( 'dmarts-ads/v1', '/balances/(?P<cid>\d{10})/topups/(?P<i>\d+)/forma', array(
+		'methods'             => WP_REST_Server::CREATABLE,
+		'permission_callback' => $admin,
+		'callback'            => function ( WP_REST_Request $r ) use ( $wrap ) {
+			$p = (array) $r->get_json_params();
+			return $wrap( dmads_balance_set_topup_method( $r['cid'], $r['i'], isset( $p['method'] ) ? $p['method'] : '' ) );
 		},
 	) );
 	register_rest_route( 'dmarts-ads/v1', '/balances/(?P<cid>\d{10})/topups/(?P<i>\d+)', array(
@@ -712,7 +870,7 @@ add_action( 'wp_abilities_api_init', function () {
 		'dmarts-ads/list-balances',
 		array(
 			'label'               => 'Listar saldos das contas',
-			'description'         => 'Lista o saldo estimado de cada conta pré-paga (saldo informado + recargas − custo), o mínimo configurado, o gasto médio por dia, quantos dias ainda dura, a hora da última leitura e o status (OK, Abaixo do mínimo, Zerado, Informe o saldo, Desligado).',
+			'description'         => 'Lista o saldo de cada conta pré-paga (source google = lido no Google Ads; estimado = saldo informado + recargas − custo), o mínimo configurado, o gasto médio por dia, quantos dias ainda dura, a hora da última leitura e o status (OK, Abaixo do mínimo, Zerado, Informe o saldo, Desligado).',
 			'category'            => 'dmarts-ads',
 			'input_schema'        => array(
 				'type'                 => 'object',
@@ -744,65 +902,54 @@ add_action( 'wp_abilities_api_init', function () {
 	);
 
 	wp_register_ability(
-		'dmarts-ads/set-balance-reference',
+		'dmarts-ads/set-balance-google',
 		array(
-			'label'               => 'Definir saldo de referência da conta',
-			'description'         => 'Define um novo ponto de referência de saldo (zera topups_since e cost_since_ref acumulados). Use source="gio" ao sincronizar com a GIO: marca ref_source=gio e grava gio_last_sync. Parâmetros: cid (10 dígitos sem traço), balance (número em R$), at (opcional, AAAA-MM-DD HH:MM; padrão agora), source (opcional: "gio", "google", "manual" etc).',
+			'label'               => 'Sincronizar saldo lido no Google Ads',
+			'description'         => 'Grava o saldo real lido de fora (via GIO Brain ou equivalente): o painel passa a mostrar source "google" para a conta e calcula o saldo como limite − servido. Use quando o script v3 do Google Ads não roda nessa conta. Parâmetros: cid (10 dígitos sem traço), limite (número em R$), gasto (número em R$), tz (opcional, IANA; padrão America/Sao_Paulo), creditos (opcional, lista de {id, valor, em (AAAA-MM-DD HH:MM)} — recargas detectadas no Google Ads que viram topups automáticas).',
 			'category'            => 'dmarts-ads',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'properties'           => array(
-					'cid'     => array( 'type' => 'string', 'pattern' => '^\\d{10}$' ),
-					'balance' => array( 'type' => 'number' ),
-					'at'      => array( 'type' => 'string' ),
-					'source'  => array( 'type' => 'string' ),
+					'cid'      => array( 'type' => 'string', 'pattern' => '^\\d{10}$' ),
+					'limite'   => array( 'type' => 'number' ),
+					'gasto'    => array( 'type' => 'number' ),
+					'tz'       => array( 'type' => 'string' ),
+					'creditos' => array(
+						'type'  => 'array',
+						'items' => array(
+							'type'       => 'object',
+							'properties' => array(
+								'id'    => array( 'type' => 'string' ),
+								'valor' => array( 'type' => 'number' ),
+								'em'    => array( 'type' => 'string' ),
+							),
+						),
+					),
 				),
-				'required'             => array( 'cid', 'balance' ),
+				'required'             => array( 'cid', 'limite', 'gasto' ),
 				'additionalProperties' => false,
 			),
 			'execute_callback'    => function ( $input ) {
 				$input = (array) $input;
-				$cid   = isset( $input['cid'] ) ? (string) $input['cid'] : '';
-				$bal   = isset( $input['balance'] ) ? $input['balance'] : null;
-				$at    = isset( $input['at'] ) ? (string) $input['at'] : '';
-				$src   = isset( $input['source'] ) ? (string) $input['source'] : '';
-				return dmads_balance_set_reference( $cid, $bal, $at, $src );
-			},
-			'permission_callback' => function () {
-				return current_user_can( DMADS_CAP );
-			},
-			'meta'                => array(
-				'show_in_rest' => true,
-				'mcp'          => array( 'public' => true ),
-				'annotations'  => array( 'readonly' => false, 'destructive' => false, 'idempotent' => false ),
-			),
-		)
-	);
-
-	wp_register_ability(
-		'dmarts-ads/add-balance-topup',
-		array(
-			'label'               => 'Registrar recarga de saldo',
-			'description'         => 'Registra uma recarga (adiciona ao saldo estimado). Grava automaticamente um evento no histórico com source "recarga". Parâmetros: cid (10 dígitos), amount (número em R$), at (opcional, AAAA-MM-DD HH:MM; padrão agora), note (opcional, ex.: "PIX", "Cartão").',
-			'category'            => 'dmarts-ads',
-			'input_schema'        => array(
-				'type'                 => 'object',
-				'properties'           => array(
-					'cid'    => array( 'type' => 'string', 'pattern' => '^\\d{10}$' ),
-					'amount' => array( 'type' => 'number' ),
-					'at'     => array( 'type' => 'string' ),
-					'note'   => array( 'type' => 'string' ),
-				),
-				'required'             => array( 'cid', 'amount' ),
-				'additionalProperties' => false,
-			),
-			'execute_callback'    => function ( $input ) {
-				$input = (array) $input;
-				$cid   = isset( $input['cid'] ) ? (string) $input['cid'] : '';
-				$amt   = isset( $input['amount'] ) ? $input['amount'] : null;
-				$at    = isset( $input['at'] ) ? (string) $input['at'] : '';
-				$note  = isset( $input['note'] ) ? (string) $input['note'] : '';
-				return dmads_balance_add_topup( $cid, $amt, $at, $note );
+				$cid   = dmads_cid( isset( $input['cid'] ) ? (string) $input['cid'] : '' );
+				$acc   = dmads_balance_get( $cid );
+				if ( ! $acc ) {
+					return new WP_Error( 'dmads_balance_not_found', 'Conta não encontrada.', array( 'status' => 404 ) );
+				}
+				$g = array(
+					'limite'   => $input['limite'],
+					'gasto'    => $input['gasto'],
+					'tz'       => isset( $input['tz'] ) && '' !== $input['tz'] ? (string) $input['tz'] : 'America/Sao_Paulo',
+					'creditos' => isset( $input['creditos'] ) ? (array) $input['creditos'] : array(),
+				);
+				list( $acc, $new_topups ) = dmads_balance_apply_google( $acc, $g );
+				$view = dmads_balance_view( dmads_balance_put( $acc ) );
+				unset( $view['topups'], $view['email'] );
+				return array(
+					'balance'     => $view,
+					'new_topups'  => $new_topups,
+					'source'      => $view['source'],
+				);
 			},
 			'permission_callback' => function () {
 				return current_user_can( DMADS_CAP );
@@ -819,7 +966,7 @@ add_action( 'wp_abilities_api_init', function () {
 		'dmarts-ads/set-gio-connected',
 		array(
 			'label'               => 'Marcar conta como conectada à GIO',
-			'description'         => 'Liga/desliga a flag gio_connected da conta. Quando true, a tela Saldos mostra o badge "Conectado GIO" e a conta entra na rotina horária de sincronização do saldo via GIO Brain. Parâmetros: cid (10 dígitos), connected (boolean).',
+			'description'         => 'Liga ou desliga a flag gio_connected. Quando true, a tela Saldos mostra o badge "GIO" na linha da conta e a rotina horária do agente a sincroniza pela GIO Brain. Parâmetros: cid (10 dígitos), connected (boolean).',
 			'category'            => 'dmarts-ads',
 			'input_schema'        => array(
 				'type'                 => 'object',
@@ -832,9 +979,15 @@ add_action( 'wp_abilities_api_init', function () {
 			),
 			'execute_callback'    => function ( $input ) {
 				$input = (array) $input;
-				$cid   = isset( $input['cid'] ) ? (string) $input['cid'] : '';
-				$on    = ! empty( $input['connected'] );
-				return dmads_balance_set_gio_connected( $cid, $on );
+				$cid   = dmads_cid( isset( $input['cid'] ) ? (string) $input['cid'] : '' );
+				$acc   = dmads_balance_get( $cid );
+				if ( ! $acc ) {
+					return new WP_Error( 'dmads_balance_not_found', 'Conta não encontrada.', array( 'status' => 404 ) );
+				}
+				$acc['gio_connected'] = ! empty( $input['connected'] );
+				$view = dmads_balance_view( dmads_balance_put( $acc ) );
+				unset( $view['topups'], $view['email'] );
+				return array( 'balance' => $view );
 			},
 			'permission_callback' => function () {
 				return current_user_can( DMADS_CAP );

@@ -365,6 +365,41 @@ function writeInfoErro(ss, acc, tz, erros) {
   }
 }
 
+// ---------- saldo e créditos informados pelo Google ----------
+// Limite da conta pré-paga = soma dos créditos. Cada crédito aumenta o limite, e o Google guarda a data e a hora.
+function lerGoogle(tz) {
+  var g = { limite: null, gasto: null, creditos: [], tz: tz };
+  var agora = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm:ss');
+  var it = AdsApp.search('SELECT account_budget.id, account_budget.approved_start_date_time, account_budget.approved_end_date_time, account_budget.adjusted_spending_limit_micros, account_budget.amount_served_micros FROM account_budget WHERE account_budget.status = \'APPROVED\'');
+  var inicio = '';
+  while (it.hasNext()) {
+    var b = it.next().accountBudget;
+    var ini = String(b.approvedStartDateTime || ''), fim = String(b.approvedEndDateTime || '');
+    if (ini > agora || (fim && fim <= agora) || ini < inicio) { continue; }
+    inicio = ini;
+    var temLimite = b.adjustedSpendingLimitMicros !== undefined && b.adjustedSpendingLimitMicros !== null;
+    g.limite = temLimite ? Math.round(Number(b.adjustedSpendingLimitMicros) / 10000) / 100 : null; // sem limite = conta pós-paga
+    g.gasto = Math.round(Number(b.amountServedMicros || 0) / 10000) / 100;
+  }
+  if (g.limite === null) { return g; }
+
+  var props = [];
+  var ip = AdsApp.search('SELECT account_budget_proposal.id, account_budget_proposal.account_budget, account_budget_proposal.approval_date_time, account_budget_proposal.approved_spending_limit_micros FROM account_budget_proposal WHERE account_budget_proposal.status = \'APPROVED\'');
+  while (ip.hasNext()) {
+    var p = ip.next().accountBudgetProposal;
+    if (p.approvedSpendingLimitMicros === undefined || p.approvedSpendingLimitMicros === null || !p.approvalDateTime) { continue; }
+    props.push({ id: String(p.id), conta: String(p.accountBudget || ''), em: String(p.approvalDateTime).substring(0, 19), limite: Number(p.approvedSpendingLimitMicros) });
+  }
+  props.sort(function (a, c) { return a.em < c.em ? -1 : (a.em > c.em ? 1 : Number(a.id) - Number(c.id)); });
+  var desde = Utilities.formatDate(new Date(Date.now() - 90 * 24 * 3600 * 1000), tz, 'yyyy-MM-dd HH:mm:ss');
+  var antes = {};
+  props.forEach(function (p) {
+    var dif = p.limite - (antes[p.conta] || 0);
+    antes[p.conta] = p.limite;
+    if (dif > 0 && p.em >= desde) { g.creditos.push({ id: p.id, em: p.em, valor: Math.round(dif / 10000) / 100 }); }
+  });
+  return g;
+}
 // Aba usada pelo alerta de saldo: custo por dia (45 dias) e por hora (7 dias), até agora.
 function writeSaldoCustos(ss, tz) {
   var acc = AdsApp.currentAccount();
@@ -378,6 +413,14 @@ function writeSaldoCustos(ss, tz) {
   while (it.hasNext()) { var r = it.next(); rows.push(['dia', r.segments.date, '', money(r.metrics.costMicros)]); }
   var ih = AdsApp.search("SELECT segments.date, segments.hour, metrics.cost_micros FROM customer WHERE segments.date BETWEEN '" + d7 + "' AND '" + today + "'");
   while (ih.hasNext()) { var h = ih.next(); rows.push(['hora', h.segments.date, Number(h.segments.hour), money(h.metrics.costMicros)]); }
+  // Saldo e créditos informados pelo Google (a ponte envia ao painel). Se falhar, o custo segue normalmente.
+  try {
+    var g = lerGoogle(tz);
+    if (g.limite !== null) {
+      rows.push(['google_limite', '', '', g.limite], ['google_gasto', '', '', g.gasto]);
+      g.creditos.forEach(function (c) { rows.push(['credito', c.em, c.id, c.valor]); });
+    }
+  } catch (e) { Logger.log('Leitura do saldo no Google: ' + e); rows.push(['google_erro', String(e).substring(0, 290), '', '']); }
   var sh = ss.getSheetByName('Saldo_Custos') || ss.insertSheet('Saldo_Custos');
   sh.clearContents();
   sh.getRange('B1:B5').setNumberFormat('@');

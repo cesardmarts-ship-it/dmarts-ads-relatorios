@@ -150,7 +150,7 @@
       : '<span class="dm-badge ' + (LEVEL_BADGE[b.status.level] || 'dm-badge-light') + '">' + esc(b.status.label) + '</span> ' +
         (b.avg_daily ? brl(b.avg_daily) + '/dia · ' + esc(days(b)) : 'mínimo ' + brl(b.min));
     return '<div class="dm-card dm-card-body"><div class="dm-stat"><div class="dm-stat-icon" style="' + style + '"><svg class="dm-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M7 15h3"/></svg></div><div>' +
-      '<p class="dm-stat-label">Saldo estimado' + when + '</p><p class="dm-stat-value">' + (b.estimated === null ? '—' : brl(b.estimated, 0)) + '</p>' +
+      '<p class="dm-stat-label">' + (b.source === 'google' ? 'Saldo no Google' : 'Saldo estimado') + when + '</p><p class="dm-stat-value">' + (b.estimated === null ? '—' : brl(b.estimated, 0)) + '</p>' +
       '<div class="dm-stat-delta">' + line + '</div></div></div></div>';
   }
 
@@ -184,6 +184,16 @@
   var TYPES = CFG.eventTypes || {};
   var SOURCES = CFG.eventSources || {};
   function cidOf(c) { return String(c.account || '').replace(/\D/g, ''); }
+  // Pausa por conta (tela Pausas): conta pausada não conta como alerta.
+  var PAUSES = CFG.pauses || {};
+  function pauseOf(c) { var p = PAUSES[cidOf(c)]; return p && p.status === 'pausada' ? p : null; }
+  function pausedByName(name) {
+    var n = String(name || '').replace(/^(Aquecedores|Assistência) /, '').toLowerCase();
+    if (!n || !CFG.report) { return null; }
+    var hit = (CFG.report.clients || []).filter(function (c) { return c.name.toLowerCase() === String(name).toLowerCase() || c.name.replace(/^(Aquecedores|Assistência) /, '').toLowerCase() === n; })[0];
+    return hit ? pauseOf(hit) : null;
+  }
+  function pauseBadge(p) { return '<span class="dm-badge dm-badge-light" title="Conta pausada pela tela Pausas">⏸ ' + esc(p.label) + '</span>'; }
   function eventsFor(c) {
     var cid = cidOf(c);
     return EVENTS.filter(function (e) { return e.source !== 'alerta' && ((cid && e.cid === cid) || e.client === c.name); });
@@ -292,7 +302,8 @@
   function alertsHtml(r) {
     var open = [], done = [];
     (r.alerts || []).forEach(function (al, i) {
-      var key = alertKey(al, i), ack = ACKS[key];
+      var key = alertKey(al, i), ack = ACKS[key], pz = pausedByName(al.client);
+      if (!ack && pz) { ack = { ack: 'ciente', at: '', note: 'conta pausada (' + pz.label + ')' }; }
       if (ack) { done.push({ al: al, key: key, ack: ack }); } else { open.push({ al: al, key: key, i: i }); }
     });
     var html = open.map(function (o) {
@@ -305,7 +316,7 @@
       html += '<details class="al-done"><summary>Alertas tratados (' + done.length + ')</summary><ul>' + done.map(function (d) {
         var persists = d.ack.at && r.date && d.ack.at.slice(0, 10) < r.date;
         return '<li><span class="dm-badge ' + (d.ack.ack === 'resolvido' ? 'dm-badge-success' : 'dm-badge-light') + '">' + (d.ack.ack === 'resolvido' ? '✓ Resolvido' : 'Ciente') + '</span> ' +
-          (persists ? '<span class="dm-badge dm-badge-warning">persiste</span> ' : '') + '<b>' + esc(d.al.title) + '</b> <span class="muted small">em ' + esc(atShort(d.ack.at)) + (d.ack.note ? ' · ' + esc(d.ack.note) : '') + '</span></li>';
+          (persists ? '<span class="dm-badge dm-badge-warning">persiste</span> ' : '') + '<b>' + esc(d.al.title) + '</b> <span class="muted small">' + (d.ack.at ? 'em ' + esc(atShort(d.ack.at)) : '') + (d.ack.note ? ' · ' + esc(d.ack.note) : '') + '</span></li>';
       }).join('') + '</ul></details>';
     }
     return html;
@@ -339,7 +350,7 @@
     var ca = cpa(a), cb = cpa(b), st = c.status || {};
     var id = 'c' + String(c.account || c.name).replace(/[^a-zA-Z0-9-]/g, '');
     return '<section class="client" id="' + esc(id) + '">' +
-      '<div class="client-head"><div><h4>' + esc(c.name) + '</h4><p class="muted">Conta ' + esc(c.account) + (CFG.contasUrl ? ' · <a href="' + esc(fichaUrl(c.name)) + '">Ficha da conta →</a>' : '') + '</p></div><span class="dm-badge ' + (LEVEL_BADGE[st.level] || 'dm-badge-light') + ' big">' + esc(st.label) + '</span></div>' +
+      '<div class="client-head"><div><h4>' + esc(c.name) + '</h4><p class="muted">Conta ' + esc(c.account) + (CFG.contasUrl ? ' · <a href="' + esc(fichaUrl(c.name)) + '">Ficha da conta →</a>' : '') + '</p></div>' + (pauseOf(c) ? '<span class="dm-badge dm-badge-light big">⏸ ' + esc(pauseOf(c).label) + '</span>' : '<span class="dm-badge ' + (LEVEL_BADGE[st.level] || 'dm-badge-light') + ' big">' + esc(st.label) + '</span>') + '</div>' +
       '<p class="lead">' + esc(c.lead) + '</p>' +
       '<div class="dm-grid stats">' +
       stat('Custo (7 dias)', brl(a.cost, 0), 'money', S_YEL, delta(a.cost, b.cost, null)) +
@@ -364,7 +375,7 @@
         B[k] += Number(((c.totals || {}).previous || {})[k]) || 0;
       });
     });
-    var alertCount = clients.filter(function (c) { return c.status && c.status.level && c.status.level !== 'success'; });
+    var alertCount = clients.filter(function (c) { return !pauseOf(c) && c.status && c.status.level && c.status.level !== 'success'; });
     var alerts = (r.alerts || []).map(function (al) {
       return '<div class="dm-alert dm-alert-' + (LEVEL_BADGE[al.level] ? al.level : 'info') + '">' + icon('alert') + '<div><strong>' + esc(al.title) + '</strong> ' + esc(al.body) + '</div></div>';
     }).join('');
@@ -383,7 +394,7 @@
         '<td class="num">' + (ca !== null ? brl(ca) : '—') + '<div class="small muted">antes ' + (cb !== null ? brl(cb) : '—') + '</div></td>' +
         '<td class="num">' + balanceCell(c) + '</td>' +
         '<td class="num">' + rhythmCell(c) + '</td>' +
-        '<td><span class="dm-badge ' + (LEVEL_BADGE[st.level] || 'dm-badge-light') + '">' + esc(st.label) + '</span></td></tr>';
+        '<td>' + (pauseOf(c) ? pauseBadge(pauseOf(c)) : '<span class="dm-badge ' + (LEVEL_BADGE[st.level] || 'dm-badge-light') + '">' + esc(st.label) + '</span>') + '</td></tr>';
     }).join('');
 
     var html = '' +
@@ -460,14 +471,22 @@
   });
 
   // Menu do celular
-  var toggle = document.querySelector('.nav-toggle');
-  var nav = document.getElementById('dmads-nav');
-  if (toggle && nav) {
-    toggle.addEventListener('click', function () {
-      var open = nav.classList.toggle('open');
-      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-    });
+  // Menu "Mais" (canto superior direito): telas menos usadas, tema, wp-admin e sair.
+  var moreBtn = document.querySelector('.nav-more-btn');
+  var moreMenu = document.getElementById('dmads-more');
+  function setMore(open) {
+    if (!moreBtn || !moreMenu) { return; }
+    moreMenu.hidden = !open;
+    moreBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
+  if (moreBtn && moreMenu) {
+    moreBtn.addEventListener('click', function (ev) { ev.stopPropagation(); setMore(moreMenu.hidden); });
+    document.addEventListener('click', function (ev) { if (!moreMenu.hidden && !moreMenu.contains(ev.target)) { setMore(false); } });
+    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { setMore(false); } });
+  }
+  // Rola o menu para deixar a tela atual visível em telas estreitas.
+  var navActive = document.querySelector('.appnav .navlink.active');
+  if (navActive && navActive.scrollIntoView && window.innerWidth < 1100) { navActive.scrollIntoView({ block: 'nearest', inline: 'center' }); }
 
   if (CFG.report) { render(CFG.report); }
 }());

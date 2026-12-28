@@ -545,9 +545,23 @@ add_action( 'dmads_task_done', function ( $task ) {
 	) );
 } );
 
+/** Título da recarga no Histórico: valor, forma de pagamento e observação. */
+function dmads_topup_event_title( $topup ) {
+	$extra = array_filter( array( isset( $topup['method'] ) ? $topup['method'] : '', isset( $topup['note'] ) ? $topup['note'] : '' ) );
+	return 'Recarga de ' . dmads_money_br( $topup['amount'] ) . ( $extra ? ' (' . implode( ' · ', $extra ) . ')' : '' );
+}
+
+add_action( 'dmads_balance_topup_changed', function ( $view, $topup ) {
+	$id = dmads_event_find_by_key( 'recarga:' . $view['cid'] . ':' . $topup['at'] . ':' . $topup['amount'] );
+	if ( $id ) {
+		wp_update_post( array( 'ID' => $id, 'post_title' => dmads_topup_event_title( $topup ) ) );
+	}
+}, 10, 2 );
+
 add_action( 'dmads_balance_topup', function ( $view, $topup ) {
 	dmads_event_add( array(
-		'title'  => 'Recarga de ' . dmads_money_br( $topup['amount'] ) . ( '' !== $topup['note'] ? ' (' . $topup['note'] . ')' : '' ),
+		'title'       => dmads_topup_event_title( $topup ),
+		'description' => ! empty( $topup['gid'] ) ? 'Crédito identificado automaticamente no Google Ads.' : '',
 		'client' => '' !== $view['name'] ? $view['name'] : 'Geral',
 		'cid'    => $view['cid'],
 		'type'   => 'faturamento',

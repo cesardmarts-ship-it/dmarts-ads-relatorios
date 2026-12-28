@@ -96,19 +96,46 @@ body.dmads-app-body {margin:0;background:#fffdfd}
 .dmads-root .navbtn:hover {background:rgba(255,255,255,.08);text-decoration:none}
 .dmads-root .navbtn-out {border-color:var(--brand-yellow);color:var(--brand-yellow)}
 .dmads-root .nav-user {font-size:13px;opacity:.8;padding:0 4px;white-space:nowrap}
-.dmads-root .nav-toggle {display:none;margin-left:auto;background:transparent;border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:var(--radius-md);width:40px;height:38px;cursor:pointer;align-items:center;justify-content:center}
-.dmads-root .nav-toggle .dm-i {width:20px;height:20px}
+/* Menu "Mais" no canto superior direito (1.11.1) */
+.dmads-root .nav-more {position:relative;flex:none}
+.dmads-root .nav-more-btn {display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 12px;background:transparent;border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:var(--radius-md);font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
+.dmads-root .nav-more-btn:hover, .dmads-root .nav-more-btn[aria-expanded="true"] {background:rgba(255,255,255,.1)}
+.dmads-root .nav-more-btn.active {background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.dmads-root .nav-more-btn .dm-i {width:18px;height:18px}
+.dmads-root .nav-more-btn .nav-count.nav-count-light {background:rgba(255,255,255,.22);color:inherit}
+.dmads-root .nav-more-menu {position:absolute;right:0;top:calc(100% + 8px);min-width:230px;background:var(--surface-raised);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:0 12px 32px rgba(16,24,48,.22);padding:6px;z-index:60;display:flex;flex-direction:column}
+.dmads-root .nav-more-menu[hidden] {display:none}
+.dmads-root .nav-more-menu hr {border:0;border-top:1px solid var(--line);margin:6px 4px}
+.dmads-root .more-item {display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border:0;background:transparent;color:inherit;font:inherit;font-size:14px;text-align:left;text-decoration:none;border-radius:8px;cursor:pointer;box-sizing:border-box}
+.dmads-root .more-item:hover {background:var(--surface-sunken);text-decoration:none;color:inherit}
+.dmads-root .more-item.active {background:var(--primary);color:var(--on-primary)}
+.dmads-root .more-item .dm-i {width:18px;height:18px;flex:none}
+.dmads-root .more-note {margin-left:auto;font-size:11.5px;padding:2px 8px;border-radius:999px;background:var(--warning-subtle,#fff4d6);color:var(--warning-text,#8a5a00)}
+.dmads-root .more-user {padding:4px 10px 2px;font-size:12px;color:var(--ink-muted)}
+.dmads-root .more-out {color:var(--danger-text,#b42318)}
 .dmads-root .app-main {padding-top:8px}
 .dmads-root .period {margin:18px 0 -18px}
 .dmads-root .app-foot {margin-top:48px;padding:16px 0;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink-muted)}
-/* Menu vira botão (☰) antes de o topo ficar apertado. */
+/* Telas médias: menu continua no topo, mais compacto. */
 @media (max-width: 1320px) {
-  .dmads-root .appbar-in {flex-wrap:wrap;gap:10px}
-  .dmads-root .nav-toggle {display:inline-flex}
-  .dmads-root .appnav {display:none;flex-basis:100%;flex-direction:column;align-items:stretch;gap:6px;padding:6px 0 12px}
-  .dmads-root .appnav.open {display:flex}
+  .dmads-root .appbar-in {gap:10px}
+  .dmads-root .appnav {gap:2px;min-width:0}
+  .dmads-root .navlink {padding:8px 10px;font-size:14px}
+}
+@media (max-width: 1100px) {
+  .dmads-root .brand-text {display:none}
+  .dmads-root .navlink .dm-i {display:none}
+  .dmads-root .nav-more-txt {display:none}
+}
+/* Celular: logo + "Mais" na primeira linha, menu principal rolando para o lado na segunda. */
+@media (max-width: 760px) {
+  .dmads-root .appbar-in {flex-wrap:wrap;padding:8px 14px;row-gap:6px}
+  .dmads-root .brand {order:1}
+  .dmads-root .nav-more {order:2;margin-left:auto}
+  .dmads-root .appnav {order:3;flex-basis:100%;overflow-x:auto;scrollbar-width:none;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+  .dmads-root .appnav::-webkit-scrollbar {display:none}
+  .dmads-root .navlink, .dmads-root .appnav .navbtn {flex:none}
   .dmads-root .nav-spacer {display:none}
-  .dmads-root .navbtn, .dmads-root .appnav select {width:100%;text-align:left}
 }
 
 /* ---------- botão + Kanban nas sugestões ---------- */
@@ -174,6 +201,8 @@ body.dmads-app-body {margin:0;background:#fffdfd}
 .dmads-root .bl-actions {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .dmads-root .bl-link {font:inherit;font-size:12.5px;border:0;background:transparent;color:var(--ink-muted);cursor:pointer;text-decoration:underline;padding:2px 4px}
 .dmads-root .bl-link:hover, .dmads-root .bl-link[data-confirm="1"] {color:var(--danger-text)}
+.dmads-root .bl-forma {font:inherit;font-size:12.5px;padding:2px 6px;border:1px solid var(--line, #ddd);border-radius:6px;background:transparent;color:inherit}
+.dmads-root .bl-forma option {color:#161616;background:#fff}
 .dmads-root .bl-topups {margin:4px 0 0;padding-left:18px;font-size:13px;color:var(--ink-soft)}
 .dmads-root .bl-bottom {margin-top:24px}
 .dmads-root .bl-steps {margin:0 0 12px;padding-left:20px;font-size:14px;color:var(--ink-soft)}
@@ -422,5 +451,71 @@ body.dmads-app-body {margin:0;background:#fffdfd}
   .dmads-root .appbar-in {gap:12px}
   .dmads-root .appnav {gap:4px}
   .dmads-root .navbtn {padding:6px 9px}
-  .dmads-root .nav-user {display:none}
+}
+
+/* ---------- Inteligência de Visitas (1.9.0) ---------- */
+.dmads-root #dmads-visitas {--vi-clique:#8a8f98;--vi-conversa:#3b82f6;--vi-agendada:#e0a800;--vi-concluida:#1f9d55;--vi-nao_realizada:#d64545;--vi-atualizada:#1f9d55;--vi-sem_clique:#9b6bd3;--vi-orange:#f08a24}
+.dmads-root .vi-tabs {margin-bottom:16px}
+.dmads-root .vi-filters {display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 4px}
+.dmads-root .vi-filters .dm-input, .dmads-root .vi-tools .dm-input {min-height:36px;padding:4px 10px;font-size:14px;width:auto}
+.dmads-root .vi-check {display:inline-flex;gap:6px;align-items:center;font-size:14px;color:var(--ink-soft);cursor:pointer}
+.dmads-root .vi-stats {grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.dmads-root .vi-block {margin:0 0 20px}
+.dmads-root .vi-h {margin:0 0 8px;font-size:16px;color:var(--ink-heading)}
+.dmads-root .vi-row {display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.dmads-root .vi-tools {display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.dmads-root .vi-tools .vi-q {min-width:240px}
+/* legenda = filtro de etapas */
+.dmads-root .vi-legend {display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.dmads-root .vi-chip {font:inherit;font-size:13px;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface-raised);color:var(--ink-soft);cursor:pointer;opacity:.55}
+.dmads-root .vi-chip.on {opacity:1;color:var(--ink)}
+.dmads-root .vi-chip i {width:10px;height:10px;border-radius:3px;display:inline-block;background:var(--vi-c)}
+.dmads-root .vi-chip.vi-st-atualizada i {box-shadow:0 0 0 2px var(--vi-orange)}
+.dmads-root .vi-chip b {font-weight:600}
+.dmads-root .vi-st-clique {--vi-c:var(--vi-clique)}
+.dmads-root .vi-st-conversa {--vi-c:var(--vi-conversa)}
+.dmads-root .vi-st-agendada {--vi-c:var(--vi-agendada)}
+.dmads-root .vi-st-sem_clique {--vi-c:var(--vi-sem_clique)}
+.dmads-root .vi-st-concluida {--vi-c:var(--vi-concluida)}
+.dmads-root .vi-st-nao_realizada {--vi-c:var(--vi-nao_realizada)}
+.dmads-root .vi-st-atualizada {--vi-c:var(--vi-atualizada)}
+/* tabela: cabeçalho fixo e linha colorida pela etapa */
+.dmads-root .vi-scroll {max-height:72vh;overflow:auto;border-radius:var(--radius-md)}
+.dmads-root .vi-table {font-size:14px}
+.dmads-root .vi-table thead th {position:sticky;top:0;z-index:2;box-shadow:0 1px 0 var(--line)}
+.dmads-root .vi-table td {padding:10px 11px;white-space:nowrap}
+.dmads-root .vi-th {display:inline-flex;align-items:center;gap:4px}
+.dmads-root .vi-thb {font:inherit;font-weight:500;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.dmads-root .vi-sort {display:inline-flex;flex-direction:column;line-height:1}
+.dmads-root .vi-arr {font-size:9px;line-height:9px;padding:0 2px;border:0;background:none;color:var(--ink-muted);cursor:pointer;opacity:.45}
+.dmads-root .vi-arr.on {opacity:1;color:var(--ink-heading)}
+.dmads-root .vi-tr {cursor:pointer}
+.dmads-root .vi-tr td {background:color-mix(in srgb, var(--vi-c) 9%, transparent)}
+.dmads-root .vi-tr:hover td {background:color-mix(in srgb, var(--vi-c) 16%, transparent)}
+.dmads-root .vi-tr td:first-child {box-shadow:inset 4px 0 0 var(--vi-c)}
+.dmads-root .vi-tr.vi-st-atualizada td {border-top:1px solid var(--vi-orange);border-bottom:1px solid var(--vi-orange)}
+.dmads-root .vi-tr.vi-st-atualizada td:first-child {box-shadow:inset 4px 0 0 var(--vi-orange)}
+.dmads-root .vi-tr:focus-visible {outline:2px solid var(--focus-ring);outline-offset:-2px}
+.dmads-root .vi-badge {display:inline-block;font-size:12.5px;font-weight:500;padding:2px 8px;border-radius:999px;background:color-mix(in srgb, var(--vi-c) 18%, transparent);color:var(--ink-heading);border:1px solid color-mix(in srgb, var(--vi-c) 45%, transparent)}
+.dmads-root .vi-badge.vi-st-atualizada {border-color:var(--vi-orange)}
+.dmads-root .vi-detail td {background:var(--surface-sunken);white-space:normal}
+.dmads-root .vi-detail-in {display:grid;grid-template-columns:2fr 1fr;gap:20px;padding:6px 0}
+.dmads-root .vi-info {display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;font-size:14px}
+.dmads-root .vi-steps {margin:0;padding-left:18px;font-size:13.5px}
+.dmads-root .vi-pager {display:flex;gap:12px;align-items:center;justify-content:flex-end;margin-top:12px}
+/* conexões */
+.dmads-root .vi-conn .dm-input, .dmads-root .vi-add .dm-input {width:100%;min-height:36px;padding:6px 10px;font-size:14px;margin-top:4px}
+.dmads-root .vi-conn-grid {margin:12px 0}
+.dmads-root .vi-conn-grid label {font-size:13.5px;color:var(--ink-soft)}
+.dmads-root .vi-switches {display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin:0 0 14px}
+.dmads-root .vi-switch {display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer}
+.dmads-root .vi-key {margin:12px 0}
+.dmads-root .vi-keycode {display:block;font-size:13px;word-break:break-all;background:var(--surface-sunken);padding:6px 8px;border-radius:var(--radius-sm);margin:6px 0}
+.dmads-root .vi-pre {font-size:12.5px;background:var(--surface-sunken);padding:10px;border-radius:var(--radius-sm);overflow:auto}
+.dmads-root .is-ok {color:var(--success-text)}
+.dmads-root .is-err {color:var(--danger-text)}
+@media (max-width: 760px) {
+  .dmads-root .vi-detail-in {grid-template-columns:1fr}
+  .dmads-root .vi-tools .vi-q {min-width:0;width:100%}
+  .dmads-root .vi-scroll {max-height:none}
 }
