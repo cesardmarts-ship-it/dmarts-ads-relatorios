@@ -375,7 +375,12 @@ function dmads_balance_find_topup( $acc, $amount, $at, $auto, $days = 4 ) {
 function dmads_balance_apply_google( $acc, $g ) {
 	$new = array();
 	if ( ! is_array( $g ) || ! isset( $g['limite'], $g['gasto'] ) || ! is_numeric( $g['limite'] ) || ! is_numeric( $g['gasto'] ) ) {
-		$acc['google'] = array(); // conta pós-paga, leitura com erro ou script antigo: volta para o cálculo estimado
+		// Script antigo (v2) ou erro de leitura: normalmente limpa acc['google'] e volta ao cálculo estimado.
+		// Mas se a conta é sincronizada pela GIO (gio_connected=true), preserva o campo google para o sync da GIO
+		// continuar valendo até a próxima sincronização horária.
+		if ( empty( $acc['gio_connected'] ) ) {
+			$acc['google'] = array();
+		}
 		return array( $acc, $new );
 	}
 	$acc['google'] = array(
