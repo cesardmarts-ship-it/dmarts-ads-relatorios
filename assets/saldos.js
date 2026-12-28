@@ -68,9 +68,18 @@
 
   function row(r) {
     var est = r.estimated === null ? '<span class="muted">—</span>' : '<b class="' + (r.status.level === 'danger' ? 'neg' : (r.status.level === 'warning' ? 'warn' : '')) + '">' + brl(r.estimated) + '</b>';
+    var srcTag = '';
+    if (r.gio_connected) {
+      var when = r.gio_last_sync ? ' · atualizado ' + esc(dt(r.gio_last_sync)) : '';
+      srcTag = '<span class="dm-badge dm-badge-success bl-gio-badge" title="Saldo sincronizado da GIO Brain' + when + '">🔗 GIO</span>';
+    } else if (r.ref_source === 'google') {
+      srcTag = '<span class="dm-badge dm-badge-info bl-gio-badge" title="Saldo lido pelo script do Google Ads">Google</span>';
+    } else if (r.ref_balance !== null) {
+      srcTag = '<span class="dm-badge dm-badge-light bl-gio-badge" title="Saldo estimado: informado + recargas − gastos">Estimado</span>';
+    }
     var detail = r.ref_at ? '<div class="small muted">informado ' + brl(r.ref_balance) + ' em ' + esc(dt(r.ref_at)) + (r.topups_since ? ' · + ' + brl(r.topups_since) + ' recargas' : '') + (r.cost_since_ref ? ' · − ' + brl(r.cost_since_ref) + ' gastos' : '') + '</div>' : '';
     return '<tr class="bl-row" data-cid="' + r.cid + '">' +
-      '<td class="dm-strong">' + esc(r.name || '(sem nome)') + '<div class="small muted">' + esc(r.account) + '</div></td>' +
+      '<td class="dm-strong">' + esc(r.name || '(sem nome)') + ' ' + srcTag + '<div class="small muted">' + esc(r.account) + '</div></td>' +
       '<td class="num">' + est + detail + '</td>' +
       '<td class="num">' + brl(r.min) + '</td>' +
       '<td class="num">' + (r.avg_daily ? brl(r.avg_daily) + '/dia' : '—') + (r.days_left === null ? '' : '<div class="small muted">dura ~' + U.fmt(r.days_left, 1) + ' dia(s)</div>') + '</td>' +

@@ -74,17 +74,20 @@ function dmads_balances_all() {
 
 function dmads_balance_defaults( $cid, $name ) {
 	return array(
-		'cid'         => dmads_cid( $cid ),
-		'name'        => sanitize_text_field( $name ),
-		'enabled'     => true,
-		'min'         => 0,
-		'min_days'    => 0,
-		'email'       => '',
-		'ref_balance' => null,
-		'ref_at'      => '',
-		'topups'      => array(),
-		'last'        => array(),
-		'last_alert'  => array(),
+		'cid'           => dmads_cid( $cid ),
+		'name'          => sanitize_text_field( $name ),
+		'enabled'       => true,
+		'min'           => 0,
+		'min_days'      => 0,
+		'email'         => '',
+		'ref_balance'   => null,
+		'ref_at'        => '',
+		'ref_source'    => '',
+		'gio_connected' => false,
+		'gio_last_sync' => '',
+		'topups'        => array(),
+		'last'          => array(),
+		'last_alert'    => array(),
 	);
 }
 
@@ -152,6 +155,9 @@ function dmads_balance_view( $acc ) {
 		'email'          => $acc['email'],
 		'ref_balance'    => $has_ref ? (float) $acc['ref_balance'] : null,
 		'ref_at'         => $acc['ref_at'],
+		'ref_source'     => isset( $acc['ref_source'] ) ? (string) $acc['ref_source'] : '',
+		'gio_connected'  => ! empty( $acc['gio_connected'] ),
+		'gio_last_sync'  => isset( $acc['gio_last_sync'] ) ? (string) $acc['gio_last_sync'] : '',
 		'topups'         => array_values( (array) $acc['topups'] ),
 		'topups_since'   => $topups,
 		'cost_since_ref' => $cost,
@@ -242,7 +248,7 @@ function dmads_balance_upsert( $f ) {
 	return dmads_balance_view( dmads_balance_put( $acc ) );
 }
 
-function dmads_balance_set_reference( $cid, $amount, $at ) {
+function dmads_balance_set_reference( $cid, $amount, $at, $source = '' ) {
 	$acc = dmads_balance_require( $cid );
 	if ( is_wp_error( $acc ) ) {
 		return $acc;
@@ -255,10 +261,25 @@ function dmads_balance_set_reference( $cid, $amount, $at ) {
 	$acc['ref_balance'] = $n;
 	$acc['ref_at']      = $at;
 	$acc['last_alert']  = array();
+	if ( '' !== $source ) {
+		$acc['ref_source'] = sanitize_key( $source );
+		if ( 'gio' === $acc['ref_source'] ) {
+			$acc['gio_last_sync'] = $at;
+		}
+	}
 	// Recargas anteriores à referência já estão no saldo informado.
 	$acc['topups'] = array_values( array_filter( (array) $acc['topups'], function ( $t ) use ( $at ) {
 		return strcmp( (string) $t['at'], $at ) >= 0;
 	} ) );
+	return dmads_balance_view( dmads_balance_put( $acc ) );
+}
+
+function dmads_balance_set_gio_connected( $cid, $connected ) {
+	$acc = dmads_balance_require( $cid );
+	if ( is_wp_error( $acc ) ) {
+		return $acc;
+	}
+	$acc['gio_connected'] = (bool) $connected;
 	return dmads_balance_view( dmads_balance_put( $acc ) );
 }
 
@@ -718,6 +739,110 @@ add_action( 'wp_abilities_api_init', function () {
 				'show_in_rest' => true,
 				'mcp'          => array( 'public' => true ),
 				'annotations'  => array( 'readonly' => true, 'destructive' => false, 'idempotent' => true ),
+			),
+		)
+	);
+
+	wp_register_ability(
+		'dmarts-ads/set-balance-reference',
+		array(
+			'label'               => 'Definir saldo de referência da conta',
+			'description'         => 'Define um novo ponto de referência de saldo (zera topups_since e cost_since_ref acumulados). Use source="gio" ao sincronizar com a GIO: marca ref_source=gio e grava gio_last_sync. Parâmetros: cid (10 dígitos sem traço), balance (número em R$), at (opcional, AAAA-MM-DD HH:MM; padrão agora), source (opcional: "gio", "google", "manual" etc).',
+			'category'            => 'dmarts-ads',
+			'input_schema'        => array(
+				'type'                 => 'object',
+				'properties'           => array(
+					'cid'     => array( 'type' => 'string', 'pattern' => '^\\d{10}$' ),
+					'balance' => array( 'type' => 'number' ),
+					'at'      => array( 'type' => 'string' ),
+					'source'  => array( 'type' => 'string' ),
+				),
+				'required'             => array( 'cid', 'balance' ),
+				'additionalProperties' => false,
+			),
+			'execute_callback'    => function ( $input ) {
+				$input = (array) $input;
+				$cid   = isset( $input['cid'] ) ? (string) $input['cid'] : '';
+				$bal   = isset( $input['balance'] ) ? $input['balance'] : null;
+				$at    = isset( $input['at'] ) ? (string) $input['at'] : '';
+				$src   = isset( $input['source'] ) ? (string) $input['source'] : '';
+				return dmads_balance_set_reference( $cid, $bal, $at, $src );
+			},
+			'permission_callback' => function () {
+				return current_user_can( DMADS_CAP );
+			},
+			'meta'                => array(
+				'show_in_rest' => true,
+				'mcp'          => array( 'public' => true ),
+				'annotations'  => array( 'readonly' => false, 'destructive' => false, 'idempotent' => false ),
+			),
+		)
+	);
+
+	wp_register_ability(
+		'dmarts-ads/add-balance-topup',
+		array(
+			'label'               => 'Registrar recarga de saldo',
+			'description'         => 'Registra uma recarga (adiciona ao saldo estimado). Grava automaticamente um evento no histórico com source "recarga". Parâmetros: cid (10 dígitos), amount (número em R$), at (opcional, AAAA-MM-DD HH:MM; padrão agora), note (opcional, ex.: "PIX", "Cartão").',
+			'category'            => 'dmarts-ads',
+			'input_schema'        => array(
+				'type'                 => 'object',
+				'properties'           => array(
+					'cid'    => array( 'type' => 'string', 'pattern' => '^\\d{10}$' ),
+					'amount' => array( 'type' => 'number' ),
+					'at'     => array( 'type' => 'string' ),
+					'note'   => array( 'type' => 'string' ),
+				),
+				'required'             => array( 'cid', 'amount' ),
+				'additionalProperties' => false,
+			),
+			'execute_callback'    => function ( $input ) {
+				$input = (array) $input;
+				$cid   = isset( $input['cid'] ) ? (string) $input['cid'] : '';
+				$amt   = isset( $input['amount'] ) ? $input['amount'] : null;
+				$at    = isset( $input['at'] ) ? (string) $input['at'] : '';
+				$note  = isset( $input['note'] ) ? (string) $input['note'] : '';
+				return dmads_balance_add_topup( $cid, $amt, $at, $note );
+			},
+			'permission_callback' => function () {
+				return current_user_can( DMADS_CAP );
+			},
+			'meta'                => array(
+				'show_in_rest' => true,
+				'mcp'          => array( 'public' => true ),
+				'annotations'  => array( 'readonly' => false, 'destructive' => false, 'idempotent' => false ),
+			),
+		)
+	);
+
+	wp_register_ability(
+		'dmarts-ads/set-gio-connected',
+		array(
+			'label'               => 'Marcar conta como conectada à GIO',
+			'description'         => 'Liga/desliga a flag gio_connected da conta. Quando true, a tela Saldos mostra o badge "Conectado GIO" e a conta entra na rotina horária de sincronização do saldo via GIO Brain. Parâmetros: cid (10 dígitos), connected (boolean).',
+			'category'            => 'dmarts-ads',
+			'input_schema'        => array(
+				'type'                 => 'object',
+				'properties'           => array(
+					'cid'       => array( 'type' => 'string', 'pattern' => '^\\d{10}$' ),
+					'connected' => array( 'type' => 'boolean' ),
+				),
+				'required'             => array( 'cid', 'connected' ),
+				'additionalProperties' => false,
+			),
+			'execute_callback'    => function ( $input ) {
+				$input = (array) $input;
+				$cid   = isset( $input['cid'] ) ? (string) $input['cid'] : '';
+				$on    = ! empty( $input['connected'] );
+				return dmads_balance_set_gio_connected( $cid, $on );
+			},
+			'permission_callback' => function () {
+				return current_user_can( DMADS_CAP );
+			},
+			'meta'                => array(
+				'show_in_rest' => true,
+				'mcp'          => array( 'public' => true ),
+				'annotations'  => array( 'readonly' => false, 'destructive' => false, 'idempotent' => true ),
 			),
 		)
 	);
