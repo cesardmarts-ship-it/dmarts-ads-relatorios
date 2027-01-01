@@ -1004,4 +1004,45 @@ add_action( 'wp_abilities_api_init', function () {
 			),
 		)
 	);
+
+	wp_register_ability(
+		'dmarts-ads/add-balance-topup',
+		array(
+			'label'               => 'Registrar recarga de saldo',
+			'description'         => 'Registra uma recarga manual (boleto/PIX/cartão) no saldo estimado da conta. Dispara o hook dmads_balance_topup, que grava um evento no histórico com source "recarga". Use quando o usuário informar um depósito que o script ou a GIO ainda não detectou. Parâmetros: cid (10 dígitos), amount (número em R$), at (opcional, AAAA-MM-DD HH:MM; padrão agora), note (opcional, ex.: "PIX", "Cartão", "Boleto").',
+			'category'            => 'dmarts-ads',
+			'input_schema'        => array(
+				'type'                 => 'object',
+				'properties'           => array(
+					'cid'    => array( 'type' => 'string', 'pattern' => '^\\d{10}$' ),
+					'amount' => array( 'type' => 'number' ),
+					'at'     => array( 'type' => 'string' ),
+					'note'   => array( 'type' => 'string' ),
+				),
+				'required'             => array( 'cid', 'amount' ),
+				'additionalProperties' => false,
+			),
+			'execute_callback'    => function ( $input ) {
+				$input = (array) $input;
+				$cid   = dmads_cid( isset( $input['cid'] ) ? (string) $input['cid'] : '' );
+				$amt   = isset( $input['amount'] ) ? $input['amount'] : null;
+				$at    = isset( $input['at'] ) ? (string) $input['at'] : '';
+				$note  = isset( $input['note'] ) ? (string) $input['note'] : '';
+				$res   = dmads_balance_add_topup( $cid, $amt, $at, $note );
+				if ( is_wp_error( $res ) ) {
+					return $res;
+				}
+				unset( $res['topups'], $res['email'] );
+				return array( 'balance' => $res );
+			},
+			'permission_callback' => function () {
+				return current_user_can( DMADS_CAP );
+			},
+			'meta'                => array(
+				'show_in_rest' => true,
+				'mcp'          => array( 'public' => true ),
+				'annotations'  => array( 'readonly' => false, 'destructive' => false, 'idempotent' => false ),
+			),
+		)
+	);
 } );
