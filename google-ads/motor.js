@@ -1,5 +1,5 @@
 /**
- * DM Arts — Motor de exportação Google Ads -> Google Sheets (versão 4.1, somente leitura na conta)
+ * DM Arts — Motor de exportação Google Ads -> Google Sheets (versão 4.2, somente leitura na conta)
  * Cliente: __CLIENTE__
  *
  * Este script não traz as consultas no código: ele lê da planilha de configuração (aba "Consultas") o que
