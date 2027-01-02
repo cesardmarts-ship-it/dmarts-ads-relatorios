@@ -143,11 +143,15 @@ function dmads_report_email( $r, $opts = array() ) {
 			$al  = (array) $al;
 			$lv  = isset( $lvl_col[ isset( $al['level'] ) ? $al['level'] : '' ] ) ? $lvl_col[ $al['level'] ] : $lvl_col['info'];
 			$act = dmads_action_for( $al );
+			$cla = dmads_claude_prompt_for( $al );
+			$btns = '';
+			if ( $act ) { $btns .= dmads_email_button( $act['label'] . ( $act['campaign'] ? ' · ' . $act['campaign'] : '' ), $act['url'], 'dark' ); }
+			if ( $cla ) { $btns .= dmads_email_button( '💬 ' . $cla['label'], $cla['url'], 'primary' ); }
 			$h  .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 10px;background:' . $lv[0] . ';border-left:4px solid ' . $lv[1] . ';border-radius:8px"><tr><td style="padding:12px 14px;' . $font . 'font-size:14px;line-height:20px">' .
 				'<b style="color:' . $lv[1] . '">' . $e( isset( $al['title'] ) ? $al['title'] : '' ) . '</b> ' . $e( isset( $al['body'] ) ? $al['body'] : '' ) .
-				( $act ? '<div style="margin-top:6px">' . dmads_email_button( $act['label'] . ( $act['campaign'] ? ' · ' . $act['campaign'] : '' ), $act['url'], 'dark' ) . '</div>' : '' ) .
+				( '' !== $btns ? '<div style="margin-top:6px">' . $btns . '</div>' : '' ) .
 				'</td></tr></table>';
-			$text[] = '- ' . ( isset( $al['title'] ) ? $al['title'] : '' ) . ' ' . ( isset( $al['body'] ) ? $al['body'] : '' ) . ( $act ? ' [' . $act['label'] . ': ' . $act['url'] . ']' : '' );
+			$text[] = '- ' . ( isset( $al['title'] ) ? $al['title'] : '' ) . ' ' . ( isset( $al['body'] ) ? $al['body'] : '' ) . ( $act ? ' [' . $act['label'] . ': ' . $act['url'] . ']' : '' ) . ( $cla ? ' [Resolver com Claude: ' . $cla['url'] . ']' : '' );
 		}
 		$text[] = '';
 	}
@@ -202,18 +206,23 @@ function dmads_report_email( $r, $opts = array() ) {
 			$s    = (array) $s;
 			$pr   = isset( $s['priority'] ) ? $s['priority'] : '';
 			$pc   = isset( $prio_col[ $pr ] ) ? $prio_col[ $pr ] : '#5b6475';
-			$act  = dmads_action_for( array( 'client' => isset( $c['name'] ) ? $c['name'] : '', 'title' => isset( $s['title'] ) ? $s['title'] : '', 'body' => isset( $s['body'] ) ? $s['body'] : '', 'action' => isset( $s['action'] ) ? $s['action'] : array() ) );
+			$s_ctx = array_merge( $s, array( 'client' => isset( $c['name'] ) ? $c['name'] : '' ) );
+			$act  = dmads_action_for( $s_ctx );
+			$cla  = dmads_claude_prompt_for( $s_ctx );
 			$code = ! empty( $s['apply']['code'] ) ? $s['apply']['code'] : '';
 			if ( $code ) {
 				$ready[] = array( 'code' => $code, 'client' => isset( $c['name'] ) ? $c['name'] : '', 'summary' => isset( $s['apply']['summary'] ) ? $s['apply']['summary'] : ( isset( $s['title'] ) ? $s['title'] : '' ) );
 			}
+			$btns = '';
+			if ( $act ) { $btns .= dmads_email_button( $act['label'] . ( $act['campaign'] ? ' · ' . $act['campaign'] : '' ), $act['url'], 'light' ); }
+			if ( $cla ) { $btns .= dmads_email_button( '💬 ' . $cla['label'], $cla['url'], 'primary' ); }
 			$h .= '<div style="border-top:1px solid #eef1f6;padding:10px 0 4px;' . $font . 'font-size:14px;line-height:20px">' .
 				( $pr ? '<span style="display:inline-block;border:1px solid ' . $pc . ';color:' . $pc . ';border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;text-transform:uppercase;margin-right:6px">' . $e( $pr ) . '</span>' : '' ) .
 				'<b>' . $e( isset( $s['title'] ) ? $s['title'] : '' ) . '</b><br><span style="color:#3b4456">' . $e( isset( $s['body'] ) ? $s['body'] : '' ) . '</span>' .
 				( $code ? '<div style="margin-top:6px;' . $font . 'font-size:12px;color:#127a3e"><b>Alteração pronta ' . $e( $code ) . '</b> — para aplicar, diga no chat do Claude "aplica a ' . $e( $code ) . '"</div>' : '' ) .
-				( $act ? '<div>' . dmads_email_button( $act['label'] . ( $act['campaign'] ? ' · ' . $act['campaign'] : '' ), $act['url'], 'light' ) . '</div>' : '' ) .
+				( '' !== $btns ? '<div>' . $btns . '</div>' : '' ) .
 				'</div>';
-			$text[] = '  - [' . $pr . '] ' . ( isset( $s['title'] ) ? $s['title'] : '' ) . ': ' . ( isset( $s['body'] ) ? $s['body'] : '' ) . ( $code ? ' (alteração pronta ' . $code . ')' : '' ) . ( $act ? ' [' . $act['label'] . ': ' . $act['url'] . ']' : '' );
+			$text[] = '  - [' . $pr . '] ' . ( isset( $s['title'] ) ? $s['title'] : '' ) . ': ' . ( isset( $s['body'] ) ? $s['body'] : '' ) . ( $code ? ' (alteração pronta ' . $code . ')' : '' ) . ( $act ? ' [' . $act['label'] . ': ' . $act['url'] . ']' : '' ) . ( $cla ? ' [Resolver com Claude: ' . $cla['url'] . ']' : '' );
 		}
 		$h     .= '</td></tr></table>';
 		$text[] = '';

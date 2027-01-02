@@ -168,3 +168,61 @@ function dmads_action_sanitize( $a ) {
 	}
 	return $out;
 }
+
+/**
+ * Monta o botão "Resolver com Claude" para um alerta/sugestão/cartão.
+ * Retorna array { label, url, eligible } ou null quando não é elegível.
+ *
+ * Elegível quando:
+ *   - Tem apply.code (alteração pronta da GIO) → prompt "aplica a <code>"
+ *   - Tem action.type credito → prompt para registrar recarga pelo chat
+ *   - Tem action.type de ajuste operacional (orcamento, lances, pausar, palavras, negativas,
+ *     termos, anuncios, conversoes, locais, programacao) → prompt para análise + sugestão
+ * Não elegível (sem botão): ficha, historico, cliques, saldos, contas, sem action.
+ */
+function dmads_claude_prompt_for( $item ) {
+	$item   = (array) $item;
+	$apply  = isset( $item['apply'] ) && is_array( $item['apply'] ) ? $item['apply'] : array();
+	$action = isset( $item['action'] ) && is_array( $item['action'] ) ? $item['action'] : array();
+	$atype  = isset( $action['type'] ) ? $action['type'] : '';
+	$client = isset( $item['client'] ) ? trim( (string) $item['client'] ) : '';
+	$title  = trim( (string) ( isset( $item['title'] ) ? $item['title'] : '' ) );
+	$body   = trim( (string) ( isset( $item['body'] ) ? $item['body'] : ( isset( $item['description'] ) ? $item['description'] : '' ) ) );
+	$camp   = isset( $action['campaign'] ) ? trim( (string) $action['campaign'] ) : '';
+
+	$prompt = '';
+
+	// 1) Alteração pronta da GIO: caminho mais direto — "aplica a <código>".
+	if ( ! empty( $apply['code'] ) ) {
+		$code = preg_replace( '/[^A-Z0-9\-]/i', '', (string) $apply['code'] );
+		if ( '' !== $code ) {
+			$prompt = 'Aplica a ' . $code . '.';
+		}
+	}
+
+	// 2) Recarga de conta: prompt pede valor e data para eu chamar add-balance-topup.
+	if ( '' === $prompt && 'credito' === $atype && '' !== $client ) {
+		$prompt = 'Registre uma recarga na conta ' . $client . '. Valor: R$ ___; data: ___; forma: ___. '
+			. 'Contexto do alerta: ' . ( '' !== $title ? $title : $body ) . '.';
+	}
+
+	// 3) Ajuste operacional sem alteração pronta: análise + recomendação.
+	$operacional = array( 'orcamento', 'lances', 'pausar', 'palavras', 'negativas', 'termos', 'anuncios', 'conversoes', 'locais', 'programacao' );
+	if ( '' === $prompt && in_array( $atype, $operacional, true ) && '' !== $client ) {
+		$prompt = 'Sobre o alerta da conta ' . $client . ( '' !== $camp ? ' (campanha ' . $camp . ')' : '' ) . ': '
+			. ( '' !== $title ? $title . '. ' : '' )
+			. ( '' !== $body ? $body . ' ' : '' )
+			. 'Investigue, explique e, se houver alteração pronta aplicável ou puder ajustar com segurança, me diga o que fazer (com "sim" explícito antes de qualquer execução).';
+	}
+
+	if ( '' === $prompt ) {
+		return null;
+	}
+
+	return array(
+		'label'    => 'Resolver com Claude',
+		'url'      => 'https://claude.ai/new?q=' . rawurlencode( $prompt ),
+		'eligible' => true,
+		'prompt'   => $prompt,
+	);
+}

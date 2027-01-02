@@ -169,7 +169,7 @@
         '</span> <code class="ap-code">' + esc(s.apply.code) + '</code>' +
         (s.apply.summary ? '<p class="ap-sum">' + esc(s.apply.summary) + '</p>' : '') +
         (apst ? (apst.result ? '<p class="ap-how">' + esc(apst.result) + '</p>' : '') : '<p class="ap-how">Para aplicar, diga no chat do Claude: <b>"aplica a ' + esc(s.apply.code) + '"</b></p>') + '</div>' : '';
-      return '<li><span class="dm-badge ' + (PRIO_BADGE[key] || 'dm-badge-light') + ' prio">Prioridade ' + esc(s.priority) + '</span><div><p class="s-title">' + esc(s.title) + '</p><p class="s-body">' + esc(s.body) + '</p>' + ap + btn + '</div></li>';
+      return '<li><span class="dm-badge ' + (PRIO_BADGE[key] || 'dm-badge-light') + ' prio">Prioridade ' + esc(s.priority) + '</span><div><p class="s-title">' + esc(s.title) + '</p><p class="s-body">' + esc(s.body) + '</p>' + ap + claudeBtnFor(s, client) + btn + '</div></li>';
     }).join('') + '</ol>';
   }
   function splitDateOf(daily) { // início dos últimos 7 dias
@@ -297,6 +297,39 @@
   }
   window.DMADS_ACTION_BTN = actionBtn;
 
+  // Botão "Resolver com Claude" — abre claude.ai com o prompt pronto. Só aparece quando elegível
+  // (tem apply.code, é credito, ou é ajuste operacional; ver dmads_claude_prompt_for em action-links.php).
+  function claudeBtn(c, cls) {
+    if (!c || !c.url || !c.eligible) { return ''; }
+    return '<a class="' + (cls || 'al-ack al-claude') + '" href="' + esc(c.url) + '" target="_blank" rel="noopener" draggable="false"' +
+      (c.prompt ? ' title="Abre o Claude com: ' + esc(c.prompt.slice(0, 180)) + '"' : '') + '>💬 ' + esc(c.label) + '</a>';
+  }
+  // Monta o claudeBtn a partir de uma sugestão/cartão com apply.code e/ou action.
+  // Reproduz a lógica de dmads_claude_prompt_for em action-links.php.
+  function claudeBtnFor(item, client) {
+    if (!item) { return ''; }
+    var prompt = '';
+    if (item.apply && item.apply.code) {
+      prompt = 'Aplica a ' + String(item.apply.code).replace(/[^A-Z0-9\-]/gi, '') + '.';
+    } else if (item.action && item.action.type) {
+      var t = item.action.type, cli = client || item.client || '';
+      if (t === 'credito' && cli) {
+        prompt = 'Registre uma recarga na conta ' + cli + '. Valor: R$ ___; data: ___; forma: ___. '
+          + 'Contexto do alerta: ' + (item.title || item.body || '') + '.';
+      } else if (['orcamento','lances','pausar','palavras','negativas','termos','anuncios','conversoes','locais','programacao'].indexOf(t) >= 0 && cli) {
+        var camp = item.action.campaign || '';
+        prompt = 'Sobre o alerta da conta ' + cli + (camp ? ' (campanha ' + camp + ')' : '') + ': '
+          + (item.title ? item.title + '. ' : '')
+          + (item.body ? item.body + ' ' : '')
+          + 'Investigue, explique e, se houver alteração pronta aplicável ou puder ajustar com segurança, me diga o que fazer (com "sim" explícito antes de qualquer execução).';
+      }
+    }
+    if (!prompt) { return ''; }
+    return claudeBtn({ url: 'https://claude.ai/new?q=' + encodeURIComponent(prompt), eligible: true, label: 'Resolver com Claude', prompt: prompt });
+  }
+  window.DMADS_CLAUDE_BTN = claudeBtn;
+  window.DMADS_CLAUDE_BTN_FOR = claudeBtnFor;
+
   // Alertas com ✓ (Resolvido / Ciente)
   function alertKey(al, i) { return (CFG.alertKeys && CFG.alertKeys[i]) || ('t-' + i); }
   function alertsHtml(r) {
@@ -310,7 +343,7 @@
       var al = o.al;
       return '<div class="dm-alert dm-alert-' + (LEVEL_BADGE[al.level] ? al.level : 'info') + ' al-row" data-key="' + esc(o.key) + '" data-i="' + o.i + '">' + icon('alert') +
         '<div class="al-text"><strong>' + esc(al.title) + '</strong> ' + esc(al.body) + '<div class="al-form" hidden></div></div>' +
-        '<div class="al-btns">' + actionBtn(CFG.alertActions && CFG.alertActions[o.i]) + '<button type="button" class="al-ack" data-ack="resolvido">✓ Resolvido</button><button type="button" class="al-ack" data-ack="ciente">Ciente</button></div></div>';
+        '<div class="al-btns">' + actionBtn(CFG.alertActions && CFG.alertActions[o.i]) + claudeBtn(CFG.alertClaude && CFG.alertClaude[o.i]) + '<button type="button" class="al-ack" data-ack="resolvido">✓ Resolvido</button><button type="button" class="al-ack" data-ack="ciente">Ciente</button></div></div>';
     }).join('');
     if (done.length) {
       html += '<details class="al-done"><summary>Alertas tratados (' + done.length + ')</summary><ul>' + done.map(function (d) {

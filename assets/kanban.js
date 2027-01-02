@@ -39,8 +39,11 @@
       '<h6 class="kb-title">' + esc(t.title) + '</h6>' +
       (t.description ? '<p class="kb-desc">' + esc(t.description) + '</p>' : '') +
       '<div class="kb-meta">' + meta.join(' · ') + '</div>' +
-      (t.action && t.action.url && t.status !== 'done' ? '<div class="kb-go-row"><a class="kb-go" href="' + esc(t.action.url) + '" target="_blank" rel="noopener" draggable="false"' +
-        (t.action.campaign ? ' title="Campanha: ' + esc(t.action.campaign) + '"' : '') + '>' + esc(t.action.label) + ' ↗</a></div>' : '') +
+      (t.status !== 'done' && (t.action && t.action.url || window.DMADS_CLAUDE_BTN_FOR) ? '<div class="kb-go-row">' +
+        (t.action && t.action.url ? '<a class="kb-go" href="' + esc(t.action.url) + '" target="_blank" rel="noopener" draggable="false"' +
+          (t.action.campaign ? ' title="Campanha: ' + esc(t.action.campaign) + '"' : '') + '>' + esc(t.action.label) + ' ↗</a>' : '') +
+        (window.DMADS_CLAUDE_BTN_FOR ? window.DMADS_CLAUDE_BTN_FOR(t, t.client) : '') +
+      '</div>' : '') +
       '<div class="kb-actions"><label class="screen-reader-text" for="mv' + t.id + '">Mover</label>' +
       '<select class="kb-move" id="mv' + t.id + '" data-id="' + t.id + '">' + moveOpts + '</select>' +
       '<button type="button" class="kb-del" data-id="' + t.id + '">Excluir</button></div>' +
@@ -136,7 +139,7 @@
       return;
     }
     var c = el.closest ? el.closest('.kb-card') : null;
-    if (c && !el.closest('.kb-actions') && !el.closest('.kb-go')) { c.classList.toggle('expanded'); }
+    if (c && !el.closest('.kb-actions') && !el.closest('.kb-go') && !el.closest('.al-claude')) { c.classList.toggle('expanded'); }
   });
 
   host.addEventListener('change', function (ev) {

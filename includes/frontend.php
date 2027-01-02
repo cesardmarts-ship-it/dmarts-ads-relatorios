@@ -165,10 +165,12 @@ function dmads_script_config( $view, $report ) {
 		$extra['applied']   = (object) dmads_action_status_all();
 		$extra['alertKeys'] = array();
 		$extra['alertActions'] = array();
+		$extra['alertClaude'] = array();
 		if ( $report && ! empty( $report['alerts'] ) ) {
 			foreach ( (array) $report['alerts'] as $al ) {
 				$extra['alertKeys'][] = dmads_alert_key( (array) $al );
 				$extra['alertActions'][] = dmads_action_for( (array) $al );
+				$extra['alertClaude'][] = dmads_claude_prompt_for( (array) $al );
 			}
 		}
 		$extra['balances'] = dmads_balances_view_all();
