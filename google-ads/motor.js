@@ -13,14 +13,16 @@
  * apague tudo, cole este código, salve e clique em Executar. Frequência: A cada hora.
  * Usa os mesmos recursos das versões anteriores (Google Ads + planilhas): não pede autorização nova.
  *
- * Novidades da 4.1 (sem mudar a lógica nem os formatos):
+ * Novidades da 4.2 (sem mudar a lógica nem os formatos):
  *   - Validação do ID da conta (ESPERADO_CID): se o script for colado por engano em outra conta, ele aborta
  *     sem gravar nada na planilha do cliente, evitando mistura de dados.
- *   - Lock contra execuções simultâneas: se o Google agendar uma execução enquanto outra já roda, a segunda
- *     espera até 30s pela liberação; se não liberar, sai sem fazer nada.
  *   - "Última exportação completa" só é marcada quando TODAS as abas foram escritas sem erro. Se alguma
  *     falhou, a data anterior é preservada, e na próxima hora o script tenta a exportação completa de novo
  *     (antes, uma aba com falha podia deixar a conta com dados antigos por até 20 horas).
+ *
+ * A v4.1 tinha um LockService que foi removido nesta versão: LockService não existe no ambiente Google Ads
+ * Scripts. O Google Ads já garante por design que execuções agendadas do mesmo script não se sobrepõem na
+ * mesma conta, então o lock era desnecessário.
  */
 var CLIENTE = '__CLIENTE__';
 var SPREADSHEET_URL = '__URL__';
@@ -28,24 +30,10 @@ var CONFIG_URL = '__CONFIG__';
 // Se preenchido, a execução é abortada caso não esteja rodando nesta conta (proteção contra instalar no cliente errado).
 // Valor esperado: o Customer ID de 10 dígitos SEM traços (ex.: '6892587014'). Deixe vazio para pular a validação.
 var ESPERADO_CID = '__ESPERADO_CID__';
-var VERSAO = '4.1';
+var VERSAO = '4.2';
 var RESERVADAS = ['Info', 'Saldo_Custos', '_Motor'];
 
 function main() {
-  // Proteção contra execuções simultâneas: se outra instância estiver rodando, sai sem fazer nada.
-  var lock = LockService.getScriptLock();
-  if (!lock.tryLock(30000)) {
-    Logger.log('Outra execução deste script ainda está em andamento. Saindo.');
-    return;
-  }
-  try {
-    mainInner();
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-function mainInner() {
   var ss = SpreadsheetApp.openByUrl(SPREADSHEET_URL);
   var acc = AdsApp.currentAccount();
   var tz = acc.getTimeZone();
