@@ -1,5 +1,5 @@
 /**
- * DM Arts — Motor de exportação Google Ads -> Google Sheets (versão 4, somente leitura na conta)
+ * DM Arts — Motor de exportação Google Ads -> Google Sheets (versão 4.1, somente leitura na conta)
  * Cliente: __CLIENTE__
  *
  * Este script não traz as consultas no código: ele lê da planilha de configuração (aba "Consultas") o que
@@ -12,18 +12,56 @@
  * Como usar: Google Ads > Ferramentas > Ações em massa > Scripts. Abra o script de exportação desta conta,
  * apague tudo, cole este código, salve e clique em Executar. Frequência: A cada hora.
  * Usa os mesmos recursos das versões anteriores (Google Ads + planilhas): não pede autorização nova.
+ *
+ * Novidades da 4.1 (sem mudar a lógica nem os formatos):
+ *   - Validação do ID da conta (ESPERADO_CID): se o script for colado por engano em outra conta, ele aborta
+ *     sem gravar nada na planilha do cliente, evitando mistura de dados.
+ *   - Lock contra execuções simultâneas: se o Google agendar uma execução enquanto outra já roda, a segunda
+ *     espera até 30s pela liberação; se não liberar, sai sem fazer nada.
+ *   - "Última exportação completa" só é marcada quando TODAS as abas foram escritas sem erro. Se alguma
+ *     falhou, a data anterior é preservada, e na próxima hora o script tenta a exportação completa de novo
+ *     (antes, uma aba com falha podia deixar a conta com dados antigos por até 20 horas).
  */
 var CLIENTE = '__CLIENTE__';
 var SPREADSHEET_URL = '__URL__';
 var CONFIG_URL = '__CONFIG__';
-var VERSAO = '4.0';
+// Se preenchido, a execução é abortada caso não esteja rodando nesta conta (proteção contra instalar no cliente errado).
+// Valor esperado: o Customer ID de 10 dígitos SEM traços (ex.: '6892587014'). Deixe vazio para pular a validação.
+var ESPERADO_CID = '__ESPERADO_CID__';
+var VERSAO = '4.1';
 var RESERVADAS = ['Info', 'Saldo_Custos', '_Motor'];
 
 function main() {
+  // Proteção contra execuções simultâneas: se outra instância estiver rodando, sai sem fazer nada.
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) {
+    Logger.log('Outra execução deste script ainda está em andamento. Saindo.');
+    return;
+  }
+  try {
+    mainInner();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function mainInner() {
   var ss = SpreadsheetApp.openByUrl(SPREADSHEET_URL);
   var acc = AdsApp.currentAccount();
   var tz = acc.getTimeZone();
   var erros = [];
+
+  // Validação da conta: se ESPERADO_CID estiver preenchido, só roda se bater com a conta atual.
+  // Evita que o script, se colado por engano em outra conta, grave dados trocados na planilha do cliente.
+  if (ESPERADO_CID && ESPERADO_CID.indexOf('__') !== 0) {
+    var atual = String(acc.getCustomerId() || '').replace(/-/g, '');
+    if (atual !== String(ESPERADO_CID).replace(/-/g, '')) {
+      var msg = 'Conta errada: este script é do cliente ' + CLIENTE + ' (' + ESPERADO_CID + '), mas está rodando na conta ' + atual + '. Execução abortada sem gravar nada.';
+      Logger.log(msg);
+      throw new Error(msg);
+    }
+  }
+
   function etapa(nome, fn) {
     try { return fn(); } catch (e) { erros.push(nome + ': ' + (e && e.message ? e.message : e)); Logger.log('ERRO em ' + nome + ': ' + e); }
     return null;
@@ -86,6 +124,12 @@ function main() {
   });
 
   var now = new Date();
+  // Só marca "Última exportação completa" quando TODAS as abas foram escritas sem erro. Se alguma falhou,
+  // mantém a data anterior: na próxima hora, o script tenta a exportação completa de novo (em vez de esperar
+  // 20 h achando que está tudo ok).
+  var completaIso = erros.length
+    ? String(info['Última exportação completa (ISO)'] || '')
+    : Utilities.formatDate(now, tz, "yyyy-MM-dd'T'HH:mm:ssXXX");
   writeTab(ss, 'Info', ['Campo', 'Valor'], [
     ['Cliente', CLIENTE],
     ['Conta', acc.getName()],
@@ -95,7 +139,7 @@ function main() {
     ['Versão do script', VERSAO],
     ['Versão da configuração', String(cfg.ajustes.versao || '')],
     ['Origem da configuração', cfg.origem],
-    ['Última exportação completa (ISO)', Utilities.formatDate(now, tz, "yyyy-MM-dd'T'HH:mm:ssXXX")],
+    ['Última exportação completa (ISO)', completaIso],
     ['Fuso', tz],
     ['Erros', erros.length ? erros.join(' | ') : 'nenhum']
   ]);
